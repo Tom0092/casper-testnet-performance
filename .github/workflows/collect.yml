@@ -40,7 +40,7 @@ jobs:
       - name: Check out the data branch
         run: |
           if git ls-remote --exit-code --heads origin data >/dev/null; then
-            git fetch --depth 1 origin data
+            git fetch --depth 1 origin +refs/heads/data:refs/remotes/origin/data
             git worktree add data origin/data
           else
             echo "No data branch yet: the collector would start from scratch without --from." >&2
