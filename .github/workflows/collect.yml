@@ -1,0 +1,91 @@
+name: Collect and publish
+
+# Every hour: read the new blocks from the public testnet RPC, update the data
+# branch, publish the page. GitHub starts scheduled runs late or skips some; a
+# later run reads everything it missed, so only freshness suffers.
+on:
+  schedule:
+    - cron: '17 * * * *'
+  push:
+    branches: [main]
+    paths:
+      - 'site/**'
+      - 'collector/**'
+      - '.github/workflows/collect.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: collect
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url || steps.deployment-retry.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - name: Check out the data branch
+        run: |
+          if git ls-remote --exit-code --heads origin data >/dev/null; then
+            git fetch --depth 1 origin data
+            git worktree add data origin/data
+          else
+            echo "No data branch yet: the collector would start from scratch without --from." >&2
+            exit 1
+          fi
+
+      # At most 40,000 blocks per run (about an hour at the public RPC's pace), so a
+      # long backlog is worked off over a few runs instead of hitting the timeout.
+      - name: Read new blocks
+        run: node collector/collect.mjs --data data --max-blocks 40000 --concurrency 3
+
+      - name: Save the data
+        working-directory: data
+        run: |
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Nothing new."
+          else
+            # One parentless commit, replaced each time: the files hold the history,
+            # the branch doesn't need to.
+            commit=$(git commit-tree "$(git write-tree)" -m "Data up to block $(node -p "require('./live.json').final")")
+            git push --force origin "$commit:refs/heads/data"
+          fi
+
+      - name: Assemble the page
+        run: |
+          mkdir -p _site
+          cp -r site/. _site/
+          mkdir -p _site/data/months
+          cp data/index.json data/live.json _site/data/
+          cp data/months/*.json _site/data/months/
+
+      - uses: actions/configure-pages@v6
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+      # deploy-pages sometimes cannot find the artifact uploaded a moment before.
+      - id: deployment
+        continue-on-error: true
+        uses: actions/deploy-pages@v5
+      - name: Wait before the second deploy attempt
+        if: steps.deployment.outcome == 'failure'
+        run: sleep 60
+      - id: deployment-retry
+        if: steps.deployment.outcome == 'failure'
+        uses: actions/deploy-pages@v5
