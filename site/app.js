@@ -92,6 +92,7 @@ function render() {
   if (state.index) {
     const parts = monthParts(state.monthDoc, state.live, state.month);
     state.stats = monthStats(parts, { month: state.month, now });
+    resolveKey();
   }
   renderChrome(now);
   renderHero(now);
@@ -99,6 +100,18 @@ function render() {
   renderMonths();
   renderTable();
   renderDetail();
+}
+
+// A shortened key from a link or a chat ("?key=013502afad38") selects the validator
+// when exactly one key of the month starts with it.
+function resolveKey() {
+  const k = state.key;
+  if (!k || state.stats.rows.some((r) => r.key === k)) return;
+  const hits = state.stats.rows.filter((r) => r.key.startsWith(k));
+  if (hits.length === 1) {
+    state.key = hits[0].key;
+    updateUrl();
+  }
 }
 
 function renderChrome(now) {

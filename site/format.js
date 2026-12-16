@@ -34,9 +34,9 @@ export const shortKey = (k) => (k && k.length > 20 ? `${k.slice(0, 10)}…${k.sl
 // Two decimals, because the line that matters is 98.00 %.
 export function fmtRate(x) {
   if (x === null || x === undefined || !Number.isFinite(x)) return '–';
-  const p = x * 100;
-  if (p >= 99.995) return '100 %';
-  return `${(Math.floor(p * 100) / 100).toFixed(2)} %`;
+  // Rounded down, so a validator that missed even one block never shows 100 %.
+  if (x >= 1) return '100 %';
+  return `${(Math.floor(x * 10000 + 1e-9) / 100).toFixed(2)} %`;
 }
 
 export function fmtHours(ms) {
