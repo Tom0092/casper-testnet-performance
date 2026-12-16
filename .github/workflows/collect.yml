@@ -3,6 +3,8 @@ name: Collect and publish
 # Every hour: read the new blocks from the public testnet RPC, update the data
 # branch, publish the page. GitHub starts scheduled runs late or skips some; a
 # later run reads everything it missed, so only freshness suffers.
+# Scheduled runs only start from the default branch, so that must be main
+# (not data), and GitHub registers the schedule on a push to it.
 on:
   schedule:
     - cron: '17 * * * *'
