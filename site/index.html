@@ -5,32 +5,37 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Casper testnet: 98 % check</title>
   <meta name="description" content="Month-to-date finality signature rate of every Casper testnet validator, counted block by block from the chain, against the 98 % rule of the Casper Testnet Rewards Program.">
-  <meta name="theme-color" content="#f4f6f8" media="(prefers-color-scheme: light)">
-  <meta name="theme-color" content="#10151b" media="(prefers-color-scheme: dark)">
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2317202b'/%3E%3Cpath d='M7 16.5l5.5 5.5L25 9.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
-  <link rel="preload" href="fonts/archivo-latin-variable.woff2" as="font" type="font/woff2" crossorigin>
+  <meta name="theme-color" content="#181d40" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#131933" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23181d40'/%3E%3Cpath d='M7 16.5l5.5 5.5L25 9.5' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+  <link rel="preload" href="fonts/inter-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="fonts/jetbrains-mono-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="style.css">
   <script type="module" src="app.js"></script>
 </head>
 <body>
   <a class="skip" href="#validators">Skip to validators</a>
 
-  <header class="top wrap">
-    <a class="brand" href="./">Casper testnet · 98 % check</a>
-    <p class="updated" id="updated" aria-live="polite">Loading…</p>
-    <button class="theme" id="theme" type="button" aria-label="Switch color theme">Dark</button>
-  </header>
+  <div class="band">
+    <header class="top wrap">
+      <a class="brand" href="./">Casper testnet · 98 % check</a>
+      <p class="updated" id="updated" aria-live="polite">Loading…</p>
+      <button class="theme" id="theme" type="button" aria-label="Switch color theme">Dark</button>
+    </header>
+  </div>
 
   <main>
+    <div class="band band-hero">
     <section class="hero wrap" aria-labelledby="verdict" aria-busy="true" id="hero">
       <p class="state" id="state"><span class="state-icon" aria-hidden="true"></span><span class="state-label">Loading</span></p>
       <h1 id="verdict">Counting signatures…</h1>
       <p class="verdict-detail" id="verdict-detail">Reading this month's data.</p>
       <ul class="notices" id="notices" hidden></ul>
     </section>
+    </div>
 
     <section class="kpis wrap" aria-label="This month at a glance">
-      <dl class="kpi-row">
+      <dl class="kpi-row card">
         <div class="kpi"><dt>Validators counted</dt><dd id="kpi-all">–</dd><p class="kpi-sub" id="kpi-all-sub"></p></div>
         <div class="kpi"><dt id="kpi-ok-label">On track</dt><dd id="kpi-ok">–</dd><p class="kpi-sub" id="kpi-ok-sub"></p></div>
         <div class="kpi"><dt>At risk</dt><dd id="kpi-risk">–</dd><p class="kpi-sub" id="kpi-risk-sub"></p></div>
@@ -43,6 +48,7 @@
         <h2 id="detail-title">Validator</h2>
         <button class="close" id="detail-close" type="button">Close</button>
       </div>
+      <div class="card">
       <p class="detail-key"><code id="detail-key"></code> <button class="copy" id="detail-copy" type="button">Copy key</button> <a id="detail-link" rel="noopener">cspr.live</a></p>
       <dl class="facts" id="detail-facts"></dl>
       <figure class="chart">
@@ -58,6 +64,7 @@
       </figure>
       <h3>Eras with missed blocks</h3>
       <div class="table-scroll" id="worst-table"></div>
+      </div>
     </section>
 
     <section class="operators wrap" id="validators" aria-labelledby="validators-title">
@@ -65,6 +72,7 @@
         <h2 id="validators-title">Validators</h2>
         <p class="section-note" id="validators-note">Every validator in the testnet validator set this month, counted from its own finality signatures. Nothing to install or register.</p>
       </div>
+      <div class="card op-card">
       <div class="filters" role="group" aria-label="Month and filter">
         <div class="segmented" id="months" aria-label="Month"></div>
         <div class="segmented" id="filter">
@@ -94,11 +102,12 @@
         </table>
       </div>
       <p class="empty" id="empty" hidden></p>
+      </div>
     </section>
 
     <section class="join wrap" aria-labelledby="method-title">
       <h2 id="method-title">How it is counted</h2>
-      <div class="method">
+      <div class="method card">
         <p>Every Casper 2.x block lists, for each of the 6 blocks before it, which validators' finality signatures it includes (<code>rewarded_signatures</code>, one bit per validator of that block's era). Each signature is rewarded once. Together, the 6 blocks after a block say exactly who signed it.</p>
         <p><strong>This month</strong> is the share of blocks a validator signed, from its first era in the validator set this month (UTC). Eras after that in which it is not in the set count as missed: a validator that was made inactive or lost its bid is not validating. A late signature still counts; the time in the chart is missed blocks times the average block time.</p>
         <p><strong>Budget left</strong> is 2 % of all blocks of the month, with the rest of the month estimated at the current block time, minus the blocks missed so far, shown as time. It only shrinks: once it is below zero, 98 % is out of reach for this month.</p>
@@ -106,14 +115,14 @@
         <p><strong>What this is not:</strong> the program's own figure. The Casper Testnet Rewards Program measures “on-chain performance” and publishes its list each quarter; this page counts one clear thing, signatures, so you can see trouble early and check that list. If the chain itself stops, no blocks are made and nobody misses any.</p>
       </div>
       <h2 id="check-title">Check your own validator</h2>
-      <div class="method">
+      <div class="method card">
         <p>The same numbers in a terminal, from this page's data (exit code 1 when the validator is below 98 % or out of budget):</p>
         <pre><code>git clone https://github.com/Tom0092/casper-testnet-performance
 cd casper-testnet-performance
 npm run check -- &lt;your public key&gt;</code></pre>
         <p>Or count it yourself from your node: <code>npm run collect -- --rpc http://127.0.0.1:7777/rpc --data ./data --from 2026-12-01</code> (Node.js 20 or newer, nothing to install).</p>
       </div>
-      <p class="sources" id="sources">Data: <a href="data/index.json">index.json</a>, <a id="month-link" href="data/index.json">this month</a>, <a href="data/live.json">live.json</a>. Collected every hour by a public GitHub workflow from the public testnet RPC. Source and method: <a href="https://github.com/Tom0092/casper-testnet-performance">github.com/Tom0092/casper-testnet-performance</a>. Not affiliated with the Casper Association.</p>
+      <p class="sources" id="sources">Data: <a href="data/index.json">index.json</a>, <a id="month-link" href="data/index.json">this month</a>, <a href="data/live.json">live.json</a>. Collected every hour by a public GitHub workflow from the public testnet RPC. Source and method: <a href="https://github.com/Tom0092/casper-testnet-performance">github.com/Tom0092/casper-testnet-performance</a>. Not affiliated with the Casper Association or CSPR.live; the colors and fonts follow the testnet explorer so it reads familiar.</p>
     </section>
   </main>
 
