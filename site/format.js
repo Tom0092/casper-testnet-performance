@@ -5,14 +5,6 @@ export const HOUR = 3600000;
 
 const nf = new Intl.NumberFormat();
 export const fmtInt = (n) => (Number.isFinite(n) ? nf.format(Math.round(n)) : '–');
-export const fmtSec = (ms, digits = 1) => `${(ms / 1000).toFixed(digits)} s`;
-
-export function fmtPct(x) {
-  if (x === null || x === undefined || !Number.isFinite(x)) return '–';
-  const p = x * 100;
-  if (p > 0 && p < 0.05) return '< 0.1 %';
-  return `${p >= 99.95 ? '100' : p.toFixed(1)} %`;
-}
 
 export function fmtDur(ms) {
   ms = Math.max(0, ms);

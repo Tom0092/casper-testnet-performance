@@ -75,6 +75,10 @@ async function load() {
     if (!state.month || !state.months.includes(state.month)) state.month = state.months[state.months.length - 1];
     state.monthDoc = await getJson(`months/${state.month}.json`);
     state.error = null;
+    // Here and not in render(): 24,000 validator-era steps, and only new data changes them.
+    state.stats = monthStats(monthParts(state.monthDoc, live, state.month), { month: state.month });
+    state.summary = summarize(state.stats, live?.recent?.validators);
+    resolveKey();
   } catch (err) {
     state.error = err.message;
   }
@@ -89,15 +93,15 @@ function recentOf(key) {
 
 function render() {
   const now = Date.now();
-  if (state.index) {
-    const parts = monthParts(state.monthDoc, state.live, state.month);
-    state.stats = monthStats(parts, { month: state.month, now });
-    resolveKey();
-  }
   renderChrome(now);
   renderHero(now);
   renderKpis();
   renderMonths();
+  renderSelection();
+}
+
+// All that depends on the selected validator.
+function renderSelection() {
   renderTable();
   renderDetail();
 }
@@ -139,7 +143,7 @@ function renderHero(now) {
     return;
   }
   hero.setAttribute('aria-busy', 'false');
-  const c = summarize(s, state.live?.recent?.validators ?? {});
+  const c = state.summary;
   const updated = state.live?.updated ? Date.parse(state.live.updated) : 0;
   const stale = s.running && now - updated > STALE_MS;
   label.textContent = !s.running ? 'Final' : stale ? 'Stale' : 'Live';
@@ -189,7 +193,7 @@ function renderHero(now) {
 function renderKpis() {
   const s = state.stats;
   if (!s) return;
-  const c = summarize(s, state.live?.recent?.validators ?? {});
+  const c = state.summary;
   $('kpi-all').textContent = fmtInt(c.all);
   $('kpi-all-sub').textContent = `${fmtInt(s.blocks)} blocks in ${fmtInt(s.eras)} eras`;
   $('kpi-ok-label').textContent = s.running ? 'On track' : 'Reached 98 %';
@@ -240,11 +244,8 @@ function renderTable() {
   body.textContent = '';
   if (!s) return;
 
-  const counts = { all: s.rows.length, problems: 0, silent: 0 };
-  for (const r of s.rows) {
-    if (STATUS[r.status].level !== 'good') counts.problems += 1;
-    if (nowStatus(recentOf(r.key)) === 'silent') counts.silent += 1;
-  }
+  const c = state.summary;
+  const counts = { all: c.all, problems: c.risk + c.lost, silent: c.silentNow };
   for (const el of document.querySelectorAll('[data-count]')) el.textContent = fmtInt(counts[el.dataset.count]);
   $('filter').querySelector('[data-filter="silent"]').hidden = !s.running;
   $('left-head').textContent = s.running ? 'Budget left' : 'Budget left at month end';
@@ -315,7 +316,7 @@ function renderTable() {
 function select(key) {
   state.key = key;
   updateUrl();
-  render();
+  renderSelection();
   $('detail').scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
 }
 
@@ -568,7 +569,7 @@ search.oninput = () => {
 $('detail-close').onclick = () => {
   state.key = null;
   updateUrl();
-  render();
+  renderSelection();
 };
 
 function applyTheme(theme) {
@@ -585,7 +586,6 @@ $('theme').onclick = () => {
   const next = dark ? 'light' : 'dark';
   localStorage.setItem('theme', next);
   applyTheme(next);
-  render();
 };
 
 let resizeTimer;

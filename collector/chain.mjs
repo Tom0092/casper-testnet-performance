@@ -74,7 +74,6 @@ export function normalizeBlock(result) {
     era: header.era_id,
     ts: Date.parse(header.timestamp),
     proposer: normKey(header.proposer),
-    protocol: header.protocol_version,
     // rewarded[k] holds the signatures for block height - 1 - k, as a bitmap over the
     // validator set of that block's era, sorted by key, most significant bit first.
     rewarded: body.rewarded_signatures ?? [],
@@ -107,7 +106,6 @@ export async function getStatus(rpc) {
     nextUpgrade: s.next_upgrade
       ? { activationEra: s.next_upgrade.activation_point, protocol: s.next_upgrade.protocol_version }
       : null,
-    reactor: s.reactor_state,
   };
 }
 

@@ -17,6 +17,7 @@ import {
   blocksFrom,
   createRpc,
   firstHeightAtOrAfter,
+  getBlock,
   getStatus,
   validatorSetOfEra,
 } from './chain.mjs';
@@ -57,8 +58,7 @@ async function main() {
     if (!opt.from) throw new Error('first run: give --from YYYY-MM-DD (UTC) where counting starts');
     const fromTs = Date.parse(`${opt.from}T00:00:00Z`);
     const firstAfter = await firstHeightAtOrAfter(rpc, fromTs, tip);
-    const firstBlockEra = (await rpc.call('chain_get_block', { block_identifier: { Height: firstAfter } }))
-      .block_with_signatures.block.Version2.header.era_id;
+    const { era: firstBlockEra } = await getBlock(rpc, firstAfter);
     const set = await validatorSetOfEra(rpc, firstBlockEra, tip);
     state = {
       network: status.chain,
@@ -78,12 +78,11 @@ async function main() {
   const recentStart = last - RECENT_BLOCKS - DELAY - 1;
   const sets = new Map(Object.entries(state.sets).map(([era, keys]) => [Number(era), keys]));
   if (recentStart < start) {
-    const earlier = await rpc.call('chain_get_block', { block_identifier: { Height: Math.max(0, recentStart) } });
-    const era = earlier.block_with_signatures.block.Version2.header.era_id;
+    start = Math.max(0, recentStart);
+    const { era } = await getBlock(rpc, start);
     for (let e = era; e < Math.min(...sets.keys()); e += 1) {
       sets.set(e, (await validatorSetOfEra(rpc, e, tip)).keys);
     }
-    start = Math.max(0, recentStart);
   }
 
   const tally = new Tally({
@@ -108,6 +107,7 @@ async function main() {
   // Complete eras go into their month files.
   const done = tally.takeCompleted();
   const byMonth = new Map();
+  const written = new Map(); // month -> its new document
   for (const part of done) {
     if (!byMonth.has(part.month)) byMonth.set(part.month, []);
     byMonth.get(part.month).push(part);
@@ -116,7 +116,8 @@ async function main() {
     const path = monthPath(opt.data, month);
     const old = await readJson(path);
     const merged = mergeParts(old ? decodeMonth(old) : [], parts);
-    await writeJson(path, encodeMonth(status.chain, month, merged));
+    written.set(month, encodeMonth(status.chain, month, merged));
+    await writeJson(path, written.get(month));
   }
 
   // The state file goes last: if anything above fails, the next run repeats these eras.
@@ -160,7 +161,7 @@ async function main() {
     open: open.map((part) => encodeMonth(status.chain, part.month, [part])),
   };
 
-  const months = await monthList(opt.data, state, byMonth);
+  const months = await monthList(opt.data, written);
   const index = {
     format: 1,
     network: status.chain,
@@ -177,12 +178,10 @@ async function main() {
   log(`done: ${count} blocks in ${secs} s, ${done.length} era records written, next run starts at ${next}`);
 }
 
-async function monthList(dir, state, touched) {
+async function monthList(dir, written) {
   const old = (await readJson(join(dir, 'index.json')))?.months ?? [];
   const byName = new Map(old.map((m) => [m.month, m]));
-  for (const month of touched.keys()) {
-    const doc = await readJson(monthPath(dir, month));
-    const eras = doc.eras;
+  for (const [month, { eras }] of written) {
     byName.set(month, {
       month,
       eras: eras.length,

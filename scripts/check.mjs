@@ -7,9 +7,9 @@
 // Exit code 1: at risk, out of reach, out of the set, or not signing now.
 // Exit code 2: the data could not be read.
 
-import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
+import { readJson } from '../collector/store.mjs';
 import { fmtHours, fmtRate } from '../site/format.js';
 import { NOW, STATUS, monthParts, monthStats, nowStatus } from '../site/logic.js';
 
@@ -23,14 +23,7 @@ const { values: opt, positionals } = parseArgs({
 });
 
 async function get(path) {
-  if (opt.data) {
-    try {
-      return JSON.parse(await readFile(join(opt.data, path), 'utf8'));
-    } catch (err) {
-      if (err.code === 'ENOENT') return null;
-      throw err;
-    }
-  }
+  if (opt.data) return readJson(join(opt.data, path));
   const res = await fetch(`${opt.url.replace(/\/+$/, '')}/${path}`);
   if (res.status === 404) return null;
   if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);

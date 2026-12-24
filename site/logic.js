@@ -66,9 +66,12 @@ export function monthStats(parts, { month, now = Date.now() } = {}) {
   const remainingBlocks = running ? Math.max(0, monthEnd - dataEnd) / avgMs : 0;
   const lastPart = parts[parts.length - 1];
 
+  // Once per era instead of once per validator and era.
   const firstIn = new Map();
-  parts.forEach((p, i) => {
+  const eras = parts.map((p, i) => {
+    const at = new Map(p.keys.map((k, j) => [k, j]));
     for (const k of p.keys) if (!firstIn.has(k)) firstIn.set(k, i);
+    return { p, at, ms: blockMs(p), day: new Date(p.start).toISOString().slice(0, 10) };
   });
 
   const rows = [];
@@ -87,17 +90,14 @@ export function monthStats(parts, { month, now = Date.now() } = {}) {
       silentEras: 0,
       inactiveEras: 0,
       firstSeen: parts[first].start,
-      lastIn: null,
       days: new Map(),
       worst: [],
     };
     for (let i = first; i < parts.length; i += 1) {
-      const p = parts[i];
-      const ms = blockMs(p);
-      const idx = p.keys.indexOf(key);
-      const day = new Date(p.start).toISOString().slice(0, 10);
+      const { p, at, ms, day } = eras[i];
+      const idx = at.get(key);
       const d = r.days.get(day) ?? { blocks: 0, signed: 0, missedMs: 0 };
-      if (idx < 0) {
+      if (idx === undefined) {
         r.blocksOut += p.blocks;
         r.outMs += p.blocks * ms;
         r.erasOut += 1;
@@ -111,7 +111,6 @@ export function monthStats(parts, { month, now = Date.now() } = {}) {
         r.proposed += p.proposed[idx];
         r.missedMs += (p.blocks - signed) * ms;
         r.eras += 1;
-        r.lastIn = p.end;
         if (p.blocks > 0 && signed === 0) r.silentEras += 1;
         if (p.inactive?.includes(key)) r.inactiveEras += 1;
         if (signed < p.blocks) {
@@ -144,10 +143,8 @@ export function monthStats(parts, { month, now = Date.now() } = {}) {
     month,
     monthStart,
     monthEnd,
-    dataStart: parts.length ? parts[0].start : null,
     dataEnd: parts.length ? dataEnd : null,
     running,
-    avgBlockMs: avgMs,
     eras: new Set(parts.map((p) => p.era)).size,
     blocks: parts.reduce((s, p) => s + p.blocks, 0),
     rows,
@@ -195,7 +192,7 @@ export function dailySeries(row, stats) {
   for (let t = stats.monthStart; t <= lastDay && t < stats.monthEnd; t += 86_400_000) {
     const day = new Date(t).toISOString().slice(0, 10);
     const d = row.days.get(day) ?? null;
-    out.push({ day, t, blocks: d?.blocks ?? 0, signed: d?.signed ?? 0, missedMs: d?.missedMs ?? 0, counted: !!d });
+    out.push({ day, t, blocks: d?.blocks ?? 0, signed: d?.signed ?? 0, missedMs: d?.missedMs ?? 0 });
   }
   return out;
 }
