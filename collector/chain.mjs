@@ -58,7 +58,20 @@ export function createRpc(url, { concurrency = 4, timeoutMs = 30_000, retries = 
 
 // Keys come as hex; some tools print them with mixed-case checksums. The node orders
 // validators by key bytes (tag byte first), which is the order of lowercase hex.
-export const normKey = (key) => String(key).toLowerCase();
+// Anything but hex is refused: the keys go into public files. No check on the length or
+// the tag byte, because the block right after an upgrade is proposed by the system key "00".
+export function normKey(key) {
+  const k = String(key).toLowerCase();
+  if (!/^[0-9a-f]{2,68}$/.test(k)) throw new Error('the node sent a malformed public key');
+  return k;
+}
+
+// The time names the month file, so a wrong one would leave a bogus month on the page.
+function blockTime(timestamp) {
+  const ts = Date.parse(timestamp);
+  if (!(ts <= Date.now() + 3_600_000)) throw new Error('the node sent a block with an impossible time');
+  return ts;
+}
 
 export function normalizeBlock(result) {
   const wrapper = result?.block_with_signatures?.block;
@@ -72,7 +85,7 @@ export function normalizeBlock(result) {
   return {
     height: header.height,
     era: header.era_id,
-    ts: Date.parse(header.timestamp),
+    ts: blockTime(header.timestamp),
     proposer: normKey(header.proposer),
     // rewarded[k] holds the signatures for block height - 1 - k, as a bitmap over the
     // validator set of that block's era, sorted by key, most significant bit first.

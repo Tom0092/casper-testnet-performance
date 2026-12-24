@@ -14,7 +14,8 @@ const params = new URLSearchParams(location.search);
 const state = {
   index: null,
   live: null,
-  month: params.get('month'),
+  // Used in a link even when the data can't be loaded, so only a real month gets in.
+  month: /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? params.get('month') : null,
   monthDoc: null,
   stats: null,
   filter: 'all',
@@ -125,7 +126,7 @@ function renderChrome(now) {
     : updated
       ? `Data from ${fmtAgo(now - updated)}`
       : 'Loading…';
-  $('month-link').href = `${DATA}/months/${state.month}.json`;
+  $('month-link').href = state.month ? `${DATA}/months/${state.month}.json` : `${DATA}/index.json`;
   $('month-link').textContent = state.month ? `${state.month}.json` : 'this month';
 }
 
@@ -578,13 +579,22 @@ function applyTheme(theme) {
   const dark = theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches;
   $('theme').textContent = dark ? 'Light' : 'Dark';
 }
-applyTheme(localStorage.getItem('theme'));
+// Reading storage throws when the browser blocks it; the page works without.
+function storedTheme(value) {
+  try {
+    if (value) localStorage.setItem('theme', value);
+    return localStorage.getItem('theme');
+  } catch {
+    return null;
+  }
+}
+applyTheme(storedTheme());
 $('theme').onclick = () => {
   const dark = document.documentElement.dataset.theme
     ? document.documentElement.dataset.theme === 'dark'
     : matchMedia('(prefers-color-scheme: dark)').matches;
   const next = dark ? 'light' : 'dark';
-  localStorage.setItem('theme', next);
+  storedTheme(next);
   applyTheme(next);
 };
 

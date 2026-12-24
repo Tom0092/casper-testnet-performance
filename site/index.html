@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
   <meta charset="utf-8">
+  <!-- Second line of defence: even if markup from the data ever got into the page, no foreign or inline script would run. -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Casper testnet: 98 % check</title>
   <meta name="description" content="Month-to-date finality signature rate of every Casper testnet validator, counted block by block from the chain, against the 98 % rule of the Casper Testnet Rewards Program.">

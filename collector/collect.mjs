@@ -194,6 +194,8 @@ async function monthList(dir, written) {
 }
 
 main().catch((err) => {
-  console.error(new Date().toISOString(), 'failed:', err.message);
+  // One line only: the message can carry text from the node, and GitHub Actions runs
+  // log lines that start with "::" as commands.
+  console.error(new Date().toISOString(), 'failed:', err.message.replace(/\p{Cc}+/gu, ' '));
   process.exitCode = 1;
 });

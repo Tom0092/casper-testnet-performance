@@ -189,3 +189,20 @@ test('RPC blocks are normalized, keys lowercased and sets sorted', () => {
   assert.equal(b.ts, Date.parse('2026-12-16T00:00:00Z'));
   assert.throws(() => normalizeBlock({ block_with_signatures: { block: { Version1: {} } } }), /Version2/);
 });
+
+test('blocks with a key that is not hex or a time in the future are refused', () => {
+  const block = (header) => ({
+    block_with_signatures: {
+      block: {
+        Version2: {
+          header: { height: 7, era_id: 3, timestamp: '2026-12-16T00:00:00Z', proposer: '01ab', ...header },
+          body: { rewarded_signatures: [] },
+        },
+      },
+    },
+  });
+  assert.equal(normalizeBlock(block({ proposer: '00' })).proposer, '00'); // system key after an upgrade
+  assert.throws(() => normalizeBlock(block({ proposer: '01<img src=x>' })), /malformed public key/);
+  assert.throws(() => normalizeBlock(block({ timestamp: '+099999-01-01T00:00:00Z' })), /impossible time/);
+  assert.throws(() => normalizeBlock(block({ timestamp: 'x' })), /impossible time/);
+});
