@@ -153,12 +153,12 @@ export function monthStats(parts, { month, now = Date.now() } = {}) {
 
 export const STATUS = {
   ok: { level: 'good', label: 'On track', rank: 5 },
-  reached: { level: 'good', label: 'Reached 98 %', rank: 5 },
+  reached: { level: 'good', label: 'Reached 98\u00a0%', rank: 5 },
   tight: { level: 'warning', label: 'Little budget left', rank: 3 },
-  behind: { level: 'warning', label: 'Below 98 % so far', rank: 2 },
-  lost: { level: 'critical', label: 'Can’t reach 98 % this month', rank: 1 },
+  behind: { level: 'warning', label: 'Below 98\u00a0% so far', rank: 2 },
+  lost: { level: 'critical', label: 'Can’t reach 98\u00a0% this month', rank: 1 },
   out: { level: 'critical', label: 'Out of the validator set', rank: 0 },
-  missed: { level: 'critical', label: 'Below 98 %', rank: 1 },
+  missed: { level: 'critical', label: 'Below 98\u00a0%', rank: 1 },
 };
 
 export function classify(r, running) {
@@ -215,7 +215,7 @@ export function quarterSentence(entries, monthName) {
   const bits = [];
   if (done.length) {
     const reached = done.filter((e) => e.state === 'reached').length;
-    bits.push(`${reached} of ${done.length} finished ${done.length === 1 ? 'month' : 'months'} at 98 % or more.`);
+    bits.push(`${reached} of ${done.length} finished ${done.length === 1 ? 'month' : 'months'} at 98\u00a0% or more.`);
   }
   for (const e of judged.filter((x) => x.running)) {
     const { label } = QUARTER[e.state];

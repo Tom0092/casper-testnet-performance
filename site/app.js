@@ -194,15 +194,15 @@ function renderHero(now) {
 
   const month = fmtMonth(s.month);
   $('verdict').textContent = s.running
-    ? `${c.ok} of ${c.all} validators are on track for 98 % in ${month}.`
-    : `${c.ok} of ${c.all} validators reached 98 % in ${month}.`;
+    ? `${c.ok} of ${c.all} validators are on track for 98\u00a0% in ${month}.`
+    : `${c.ok} of ${c.all} validators reached 98\u00a0% in ${month}.`;
   const bits = [];
   if (s.dataEnd) bits.push(`Counted from every block's finality signatures up to ${fmtUtc(s.dataEnd)}.`);
   if (s.running) {
-    if (c.lost) bits.push(`${c.lost} can no longer reach 98 % this month.`);
+    if (c.lost) bits.push(`${c.lost} can no longer reach 98\u00a0% this month.`);
     if (c.risk) bits.push(`${c.risk} ${c.risk === 1 ? 'is' : 'are'} at risk.`);
   } else if (c.lost) {
-    bits.push(`${c.lost} stayed below 98 %.`);
+    bits.push(`${c.lost} stayed below 98\u00a0%.`);
   }
   $('verdict-detail').textContent = bits.join(' ');
 
@@ -239,12 +239,12 @@ function renderKpis() {
   const c = state.summary;
   $('kpi-all').textContent = fmtInt(c.all);
   $('kpi-all-sub').textContent = `${fmtInt(s.blocks)} blocks in ${fmtInt(s.eras)} eras`;
-  $('kpi-ok-label').textContent = s.running ? 'On track' : 'Reached 98 %';
+  $('kpi-ok-label').textContent = s.running ? 'On track' : 'Reached 98\u00a0%';
   $('kpi-ok').textContent = fmtInt(c.ok);
-  $('kpi-ok-sub').textContent = c.all ? `${Math.round((c.ok / c.all) * 100)} % of validators` : '';
+  $('kpi-ok-sub').textContent = c.all ? `${Math.round((c.ok / c.all) * 100)}\u00a0% of validators` : '';
   $('kpi-risk').textContent = fmtInt(c.risk);
-  $('kpi-risk-sub').textContent = s.running ? 'below 98 % so far or under ¼ of the budget left' : '';
-  $('kpi-lost-label').textContent = s.running ? 'Can’t reach 98 %' : 'Below 98 %';
+  $('kpi-risk-sub').textContent = s.running ? 'below 98\u00a0% so far or under ¼ of the budget left' : '';
+  $('kpi-lost-label').textContent = s.running ? 'Can’t reach 98\u00a0%' : 'Below 98\u00a0%';
   $('kpi-lost').textContent = fmtInt(c.lost);
   $('kpi-lost-sub').textContent = s.running && c.silentNow ? `${c.silentNow} not signing right now` : '';
 }
@@ -331,7 +331,7 @@ function renderTable() {
     left.className = 'num';
     left.dataset.label = $('left-head').textContent;
     left.textContent = r.leftMs < 0 ? `${fmtHours(-r.leftMs)} over` : fmtHours(r.leftMs);
-    left.title = `2 % of the month: ${fmtHours(r.allowedMs)}`;
+    left.title = `2\u00a0% of the month: ${fmtHours(r.allowedMs)}`;
 
     if (s.running) {
       const nowCell = tr.insertCell();
@@ -410,7 +410,7 @@ function renderDetail() {
   const facts = [
     ['Signed', `${fmtRate(r.rate)} (${fmtInt(r.signed)} of ${fmtInt(r.blocksIn + r.blocksOut)} blocks)`],
     ['Without signatures', r.totalMissedMs > 0 ? `≈ ${fmtHours(r.totalMissedMs)}` : 'none'],
-    [s.running ? 'Budget left' : 'Budget left at month end', r.leftMs < 0 ? `${fmtHours(-r.leftMs)} over (2 % = ${fmtHours(r.allowedMs)})` : `${fmtHours(r.leftMs)} of ${fmtHours(r.allowedMs)}`],
+    [s.running ? 'Budget left' : 'Budget left at month end', r.leftMs < 0 ? `${fmtHours(-r.leftMs)} over (2\u00a0% = ${fmtHours(r.allowedMs)})` : `${fmtHours(r.leftMs)} of ${fmtHours(r.allowedMs)}`],
     ['Signed in the next block', r.signed ? `${fmtRate(r.early / r.signed)} of its signatures` : '–'],
     ['Eras', r.erasOut ? `${r.eras} in the set, ${r.erasOut} out of it` : `${r.eras}, from ${fmtUtc(r.firstSeen)}`],
     ['Eras with no signature', `${r.silentEras}${r.inactiveEras ? `, ${r.inactiveEras} marked inactive by the chain` : ''}`],
@@ -549,7 +549,7 @@ function renderDaily(row, s) {
   const paceY = Math.round(yOf(paceMs)) + 0.5;
   svgEl('line', { class: 'pace', x1: left, x2: right, y1: paceY, y2: paceY }, svg);
   const paceLabel = svgEl('text', { class: 'axis-label', x: right, y: paceY - 4, 'text-anchor': 'end' }, svg);
-  paceLabel.textContent = '2 % of a day';
+  paceLabel.textContent = '2\u00a0% of a day';
 
   for (const [text, x, anchor] of [[fmtDayLabel(s.monthStart), left, 'start'], [fmtDayLabel(s.monthEnd - 24 * HOUR), right, 'end']]) {
     const t = svgEl('text', { class: 'axis-label', x, y: h - 6, 'text-anchor': anchor }, svg);

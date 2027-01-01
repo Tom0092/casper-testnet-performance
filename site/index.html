@@ -22,7 +22,7 @@
 
   <div class="band">
     <header class="top wrap">
-      <a class="brand" href="./">Casper testnet · 98 % check</a>
+      <a class="brand" href="./">Casper testnet · 98&nbsp;% check</a>
       <p class="updated" id="updated" aria-live="polite">Loading…</p>
       <button class="theme" id="theme" type="button" aria-label="Switch color theme">Dark</button>
     </header>
@@ -43,7 +43,7 @@
         <div class="kpi"><dt>Validators counted</dt><dd id="kpi-all">–</dd><p class="kpi-sub" id="kpi-all-sub"></p></div>
         <div class="kpi"><dt id="kpi-ok-label">On track</dt><dd id="kpi-ok">–</dd><p class="kpi-sub" id="kpi-ok-sub"></p></div>
         <div class="kpi"><dt>At risk</dt><dd id="kpi-risk">–</dd><p class="kpi-sub" id="kpi-risk-sub"></p></div>
-        <div class="kpi"><dt id="kpi-lost-label">Can’t reach 98 %</dt><dd id="kpi-lost">–</dd><p class="kpi-sub" id="kpi-lost-sub"></p></div>
+        <div class="kpi"><dt id="kpi-lost-label">Can’t reach 98&nbsp;%</dt><dd id="kpi-lost">–</dd><p class="kpi-sub" id="kpi-lost-sub"></p></div>
       </dl>
     </section>
 
@@ -61,7 +61,7 @@
       <figure class="chart">
         <figcaption>
           <span class="chart-title">Time without signatures, per day</span>
-          <span class="chart-note" id="daily-note">Missed blocks times the block time, by era start (UTC). The dashed line is 2 % of a day: staying under it every day keeps the month at 98 %.</span>
+          <span class="chart-note" id="daily-note">Missed blocks times the block time, by era start (UTC). The dashed line is 2&nbsp;% of a day: staying under it every day keeps the month at 98&nbsp;%.</span>
         </figcaption>
         <div class="plot" id="daily" tabindex="0" role="img" aria-label="Time without signatures per day"></div>
         <details class="table-view">
@@ -118,14 +118,14 @@
       <div class="method card">
         <p>Every Casper 2.x block lists, for each of the 6 blocks before it, which validators' finality signatures it includes (<code>rewarded_signatures</code>, one bit per validator of that block's era). Each signature is rewarded once. Together, the 6 blocks after a block say exactly who signed it.</p>
         <p><strong>This month</strong> is the share of blocks a validator signed, from its first era in the validator set this month (UTC). Eras after that in which it is not in the set count as missed: a validator that was made inactive or lost its bid is not validating. A late signature still counts; the time in the chart is missed blocks times the average block time.</p>
-        <p><strong>Budget left</strong> is 2 % of all blocks of the month, with the rest of the month estimated at the current block time, minus the blocks missed so far, shown as time. It only shrinks: once it is below zero, 98 % is out of reach for this month.</p>
-        <p><strong>Quarter</strong> puts the three calendar months side by side. Under the <a href="https://forum.casper.network/t/cvv010-incentivized-testnet-proposal-casper-network-testnet-rewards-program-july-01-dec-31-2026/1575">program rules for July to December 2026</a>, rewards are paid per month and settled each quarter, and a validator that falls below 98 % is out for the rest of that quarter. The page doesn't know who is in the program, so it only shows which months reached 98 %.</p>
+        <p><strong>Budget left</strong> is 2&nbsp;% of all blocks of the month, with the rest of the month estimated at the current block time, minus the blocks missed so far, shown as time. It only shrinks: once it is below zero, 98&nbsp;% is out of reach for this month.</p>
+        <p><strong>Quarter</strong> puts the three calendar months side by side. Under the <a href="https://forum.casper.network/t/cvv010-incentivized-testnet-proposal-casper-network-testnet-rewards-program-july-01-dec-31-2026/1575">program rules for July to December 2026</a>, rewards are paid per month and settled each quarter, and a validator that falls below 98&nbsp;% is out for the rest of that quarter. The page doesn't know who is in the program, so it only shows which months reached 98&nbsp;%.</p>
         <p><strong>Newest blocks</strong> shows the signatures in the newest 100 blocks that are final for this count (6 blocks behind the tip).</p>
         <p><strong>What this is not:</strong> the program's own figure. The Casper Testnet Rewards Program measures “on-chain performance” and publishes its list each quarter; this page counts one clear thing, signatures, so you can see trouble early and check that list. If the chain itself stops, no blocks are made and nobody misses any.</p>
       </div>
       <h2 id="check-title">Check your own validator</h2>
       <div class="method card">
-        <p>The same numbers in a terminal, from this page's data (exit code 1 when the validator is below 98 % or out of budget):</p>
+        <p>The same numbers in a terminal, from this page's data (exit code 1 when the validator is below 98&nbsp;% or out of budget):</p>
         <pre><code>git clone https://github.com/Tom0092/casper-testnet-performance
 cd casper-testnet-performance
 npm run check -- &lt;your public key&gt;</code></pre>
