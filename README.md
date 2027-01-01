@@ -62,8 +62,9 @@ thing, signatures, so operators see trouble early and can check that list.
 
 A GitHub workflow runs every hour, reads the new blocks from the public testnet
 RPC (`node.testnet.casper.network`), updates the data and publishes the page.
-GitHub starts scheduled runs late now and then; the next run reads everything
-that was missed, so only freshness suffers. The data lives on the `data` branch
+GitHub skips most scheduled runs, so a small server of mine starts the workflow every
+hour as well. The next run reads everything that was missed, so only freshness
+suffers. The data lives on the `data` branch
 and is served with the page:
 
 | File | Content |
@@ -95,31 +96,75 @@ a monitoring check.
 
 ## Get a message when it stops signing
 
-[`examples/validator-alert.yml`](examples/validator-alert.yml) is a GitHub workflow
-for a repository of your own. Every hour it looks at your validator in this page's
-data and sends a Telegram or [ntfy](https://ntfy.sh) message when something changed:
+The alert looks at your validator in this page's data and sends a Telegram or
+[ntfy](https://ntfy.sh) message when something changed:
 
 - it stopped signing, misses signatures (fewer than 90 of the newest 100 blocks),
   dropped out of the validator set, or signs again; a long outage is repeated every
   six hours
+- it missed a quarter of an hour or more since the last check, even if it signs again
+  by now
 - half, three quarters or all of the month's 2 % is used
-- this page's data is more than six hours old, so nobody is watching
+- the data is more than six hours old or can't be read, so nobody is watching
 
-Setup takes three steps, written at the top of the file: copy it, set your public
-key and the Telegram or ntfy secrets, run it once. The first run sends a test message.
+It only reads this public page. It needs no access to your node and no private key.
+The first run sends a test message. There are two ways to run it:
 
-Good to know:
+| | Computer of your own | GitHub workflow |
+|---|---|---|
+| Looks | every hour | about every 6 hours, sometimes only after 11 |
+| Needs | a second computer that is always on | a GitHub account |
 
-- **It is not fast.** Hourly runs on hourly data mean one to two hours until a
-  message, longer when GitHub skips a run. It runs outside your network, so it still
-  works when your line or your host is down, but it doesn't replace monitoring on the
-  node.
+### On a computer of your own
+
+Take one that is **not your node**, best on another line: if the node's host or its
+connection goes down, an alert that runs there goes down with it. A Raspberry Pi or a
+small rented server is enough. It needs Node.js 20 or newer, `git` and `curl`.
+
+```sh
+cd ~ && git clone https://github.com/Tom0092/casper-testnet-performance
+mkdir -p ~/.config && touch ~/.config/casper-alert.env && chmod 600 ~/.config/casper-alert.env
+```
+
+Put your settings into `~/.config/casper-alert.env`, for ntfy, Telegram or both:
+
+```sh
+VALIDATOR_KEY=<your public key>
+NTFY_URL=https://ntfy.sh/<a long random topic>
+TELEGRAM_BOT_TOKEN=<token>
+TELEGRAM_CHAT_ID=<chat id>
+```
+
+Run it once by hand, which sends the test message, then every hour with `crontab -e`:
+
+```sh
+~/casper-testnet-performance/scripts/alert-cron.sh
+```
+
+```
+40 * * * * $HOME/casper-testnet-performance/scripts/alert-cron.sh
+```
+
+If you only have the node's host, run it there and use the workflow as well: the
+script notices that the node hangs, the workflow that the whole host is gone.
+
+### As a GitHub workflow
+
+[`examples/validator-alert.yml`](examples/validator-alert.yml) goes into a repository of
+your own. Setup takes three steps, written at the top of the file: copy it, set your
+public key and the Telegram or ntfy secrets, run it once.
+
+- **It is slow.** The file asks for a run every hour, but GitHub skips most of them: in
+  this repository the same schedule ran 60 times in 15 days, about every 6 hours, with
+  gaps of up to 11. Yours may differ.
 - **Your secrets stay in your repository.** Only the last step gets them, and it is
   plain `curl`. The code from here is pinned to one commit; update it when you like.
 - **Use a private repository** if you can: GitHub switches off scheduled workflows in
-  public repositories after 60 days without activity. Hourly runs of a minute cost
-  about $4.50 of the $12 of compute that GitHub Free includes each month (prices of
-  January 2027).
+  public repositories after 60 days without activity. Even if every hourly run started,
+  they would cost about $4.50 of the $12 of compute that GitHub Free includes each month
+  (prices of January 2027).
+
+Neither replaces monitoring on the node: the data itself is up to an hour old.
 
 ## Count it yourself
 
@@ -141,8 +186,8 @@ collector/   chain.mjs (RPC and block format), tally.mjs (the count), store.mjs
 site/        the page: index.html, app.js, logic.js (month figures and budget,
              shared with the check), format.js, style.css, fonts/
 scripts/     check.mjs: one validator's verdict in the terminal; alert.mjs and
-             alert-logic.mjs: what changed since the last run; source.mjs: reads
-             the data for both
+             alert-logic.mjs: what changed since the last run; alert-cron.sh: sends
+             it, for cron; source.mjs: reads the data for both
 examples/    validator-alert.yml: the alert as a workflow for your own repository
 test/        unit tests for the count, the month files, the budget, the quarter and
              the alerts

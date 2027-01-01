@@ -11,9 +11,11 @@ name: Casper validator alert
 #      or        NTFY_URL             https://ntfy.sh/<a long random topic>
 #   3. Actions > Casper validator alert > Run workflow. The first run sends a test message.
 #
-# It runs hourly on hourly data, so a message takes one to two hours, longer when GitHub
-# skips a run. Keep the monitoring on your node; this one still works when your network is
-# down.
+# It is slow: GitHub skips most scheduled runs. In the repository this file comes from, an
+# hourly schedule ran about every 6 hours, with gaps of up to 11. An outage that is over by
+# the next run is still reported. To look every hour, run scripts/alert-cron.sh from that
+# repository on a second computer instead; its README explains how. Neither replaces the
+# monitoring on your node.
 
 on:
   schedule:
@@ -37,7 +39,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Tom0092/casper-testnet-performance
-          ref: c16acc327a1977524308d975c572bfe000e9e129
+          ref: 35921d8835a23d8a2d7ce11e07df05241d9a3942
           persist-credentials: false
 
       # What the last run saw, so that only changes are sent.

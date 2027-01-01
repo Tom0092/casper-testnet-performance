@@ -135,7 +135,7 @@
         <pre><code>git clone https://github.com/Tom0092/casper-testnet-performance
 cd casper-testnet-performance
 npm run check -- &lt;your public key&gt;</code></pre>
-        <p>To get a Telegram or ntfy message when it stops signing or uses up its budget, copy <a href="https://github.com/Tom0092/casper-testnet-performance/blob/main/examples/validator-alert.yml">this GitHub workflow</a> into a repository of your own.</p>
+        <p>To get a Telegram or ntfy message when it stops signing or uses up its budget, let <a href="https://github.com/Tom0092/casper-testnet-performance#get-a-message-when-it-stops-signing">the alert script</a> run every hour on a second computer, or copy the GitHub workflow described there. That one needs no computer, but it is slower.</p>
         <p>Or count it yourself from your node: <code>npm run collect -- --rpc http://127.0.0.1:7777/rpc --data ./data --from 2026-12-01</code> (Node.js 20 or newer, nothing to install).</p>
       </div>
       <p class="sources" id="sources">Data: <a href="data/index.json">index.json</a>, <a id="month-link" href="data/index.json">this month</a>, <a href="data/live.json">live.json</a>. Collected every hour by a public GitHub workflow from the public testnet RPC. Source and method: <a href="https://github.com/Tom0092/casper-testnet-performance">github.com/Tom0092/casper-testnet-performance</a>. Not affiliated with the Casper Association or CSPR.live; the colors and fonts follow the testnet explorer so it reads familiar.</p>

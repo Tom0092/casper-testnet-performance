@@ -1,6 +1,6 @@
 {
   "name": "casper-testnet-performance",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Month-to-date finality signature rate of every Casper testnet validator, counted block by block from the chain, against the 98 % rule of the Casper Testnet Rewards Program.",
   "license": "MIT",
   "type": "module",
