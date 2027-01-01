@@ -3,9 +3,10 @@
 // missed blocks since the last run, half / three quarters / all of the month's 2 % is used,
 // or the data is too old to tell.
 //
-//   npm run -s alert -- <public key> --state alert.json [--quiet] [--data ./data | --url https://…]
+//   npm run -s alert -- <public key> --state alert.json [--test] [--quiet] [--data ./data | --url https://…]
 //
 // Prints the message, or nothing when there is nothing new (--quiet: not even on stderr).
+// With --test it always prints one, with the current state, to see that sending works.
 // In a GitHub workflow it also sets the outputs notify, title and text. It sends nothing
 // itself: that needs a secret, and this script should never see one. alert-cron.sh sends
 // from a computer of your own, examples/validator-alert.yml from a GitHub workflow.
@@ -23,6 +24,7 @@ const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     state: { type: 'string' },
+    test: { type: 'boolean', default: false },
     quiet: { type: 'boolean', default: false },
     data: { type: 'string' },
     url: { type: 'string' },
@@ -40,7 +42,7 @@ async function look(key, prev, now) {
 async function main() {
   const key = (positionals[0] ?? '').trim().toLowerCase();
   if (!isKey(key) || !opt.state) {
-    console.error('usage: npm run -s alert -- <validator public key> --state FILE [--quiet] [--data DIR | --url URL]');
+    console.error('usage: npm run -s alert -- <validator public key> --state FILE [--test] [--quiet] [--data DIR | --url URL]');
     return 2;
   }
   const now = Date.now();
@@ -53,7 +55,7 @@ async function main() {
     console.error(`could not read the data: ${err.message}`);
     return unreadable(prev);
   });
-  const { state, message } = decide(prev, seen, now);
+  const { state, message } = decide(prev, seen, now, { test: opt.test });
   await writeJson(opt.state, state);
 
   if (message) console.log(`${message.title}\n${message.text}`);

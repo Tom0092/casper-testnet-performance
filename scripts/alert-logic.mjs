@@ -66,8 +66,9 @@ function budgetText({ row, used }) {
 }
 
 // `prev` is what the last run returned as `state`, null on the first run. Returns the
-// new state and the message, or no message when nothing changed.
-export function decide(prev, cur, now) {
+// new state and the message, or no message when nothing changed. With `test` there is
+// always one: after correcting an address you want to see a message arrive, not silence.
+export function decide(prev, cur, now, { test = false } = {}) {
   const known = prev?.key === cur.key ? prev : null;
   const sameMonth = known?.month === cur.month;
   const lines = [];
@@ -81,6 +82,7 @@ export function decide(prev, cur, now) {
     const from = Number.isFinite(cur.updated) ? `from ${fmtAgo(now - cur.updated)}` : null;
     const age = cur.unread ? `The page can't be read, the last data was ${from}` : from ? `The data is ${from}` : 'The data has no date';
     if (!known?.stale) say('no fresh data', `${age}, so nobody is watching your validator right now. Check it yourself.`);
+    else if (test) say('test, still no fresh data', `This is a test, messages arrive. ${age}.`);
     // Old numbers say nothing about now: keep what was known before.
     const state = { signing: null, month: cur.month, stage: 0, seen: cur.updated, saidAt: now, ...known, key: cur.key, stale: true };
     return { state, message: lines.length ? message(title, lines, cur) : null };
@@ -111,6 +113,8 @@ export function decide(prev, cur, now) {
   if (stage > (sameMonth ? known.stage : 0)) {
     say(stage === STAGES.length ? '98 % out of reach' : 'budget running low', budgetText(cur));
   }
+
+  if (test && !lines.length) say(`test, ${heads[cur.signing]}`, `This is a test, messages arrive. ${signingText(cur)}`);
 
   if (lines.length) saidAt = now;
   return {

@@ -172,3 +172,28 @@ test('a page that can no longer be read is reported once, without made-up number
   assert.equal(decide(gone.state, unreadable(gone.state), later + H).message, null);
   assert.equal(decide(gone.state, seen(later + 2 * H), later + 2 * H).message.title, 'Casper testnet: fresh data again, signing');
 });
+
+test('a test always sends a message and changes nothing else', () => {
+  const test = { test: true };
+  assert.equal(decide(null, seen(T0), T0, test).message.title, 'Casper testnet: alerts are on, signing');
+  const { state } = decide(null, seen(T0), T0);
+  const now = T0 + H;
+  const again = decide(state, seen(now), now, test);
+  assert.equal(again.message.title, 'Casper testnet: test, signing');
+  assert.match(again.message.text, /This is a test, messages arrive\. Signing: 100 of the newest 100 blocks\./);
+  assert.deepEqual({ ...again.state, saidAt: 0 }, { ...decide(state, seen(now), now).state, saidAt: 0 });
+  // Real news is sent as such, not as a test.
+  assert.equal(decide(state, seen(now, { signed: 0 }), now, test).message.title, 'Casper testnet: not signing');
+  // The end of the outage is still reported after a test during it.
+  const out = decide(state, seen(now, { signed: 0 }), now).state;
+  const tested = decide(out, seen(now + H, { signed: 0 }), now + H, test);
+  assert.equal(tested.message.title, 'Casper testnet: test, not signing');
+  assert.equal(decide(tested.state, seen(now + 2 * H), now + 2 * H).message.title, 'Casper testnet: signing again');
+});
+
+test('a test on old data says that too', () => {
+  const stale = decide(null, seen(T0, { age: STALE_MS }), T0).state;
+  const { message } = decide(stale, seen(T0 + H, { age: STALE_MS + H }), T0 + H, { test: true });
+  assert.equal(message.title, 'Casper testnet: test, still no fresh data');
+  assert.match(message.text, /The data is from 7 h ago\./);
+});

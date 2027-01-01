@@ -5,11 +5,14 @@
 #
 # It only reads the public page. It needs no access to your node and no private key.
 #
-#   alert-cron.sh [CONFIG]      default: ~/.config/casper-alert.env
+#   alert-cron.sh [--test] [CONFIG]      default: ~/.config/casper-alert.env
+#
+# --test always sends a message, also when nothing changed. Use it after every change to
+# the settings.
 #
 # CONFIG holds the settings as VAR=value lines. Keep it to yourself (chmod 600):
 #   VALIDATOR_KEY=01…           your validator's public key
-#   NTFY_URL=https://ntfy.sh/…  and/or the next two
+#   NTFY_URL=https://ntfy.sh/…  and/or the next two. Topic names are case-sensitive.
 #   TELEGRAM_BOT_TOKEN=…
 #   TELEGRAM_CHAT_ID=…
 #   PATH=/opt/node/bin:$PATH    only if cron doesn't find node
@@ -17,6 +20,11 @@
 # Quiet when there is nothing new. Any output or a non-zero exit code is a problem.
 set -eu
 
+test=
+if [ "${1:-}" = --test ]; then
+  test=--test
+  shift
+fi
 config=${1:-$HOME/.config/casper-alert.env}
 case $config in */*) ;; *) config=./$config ;; esac
 . "$config"
@@ -40,7 +48,7 @@ send() {
 
 rm -f "$next"
 if [ -f "$state" ]; then cp "$state" "$next"; fi
-message=$(node "$here/alert.mjs" "${VALIDATOR_KEY:-}" --state "$next" --quiet)
+message=$(node "$here/alert.mjs" "${VALIDATOR_KEY:-}" --state "$next" --quiet $test)
 
 if [ -n "$message" ]; then
   if [ -n "${TELEGRAM_BOT_TOKEN:-}" ]; then
