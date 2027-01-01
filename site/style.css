@@ -843,6 +843,66 @@ code {
   margin-top: 1.5rem;
 }
 
+.quarter {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0.75rem 0 0;
+  padding: 1px;
+  background: var(--hair);
+}
+
+.quarter li {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  padding: 0.75rem 1rem;
+  background: var(--raise);
+}
+
+.q-month {
+  color: var(--ink-2);
+  font-size: var(--step--1);
+}
+
+.q-rate {
+  font-size: var(--step-1);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.quarter .status {
+  font-size: var(--step--1);
+  white-space: normal;
+  align-items: flex-start;
+}
+
+.quarter-note {
+  margin: 0.75rem 0 1.5rem;
+}
+
+.q-marks {
+  display: inline-flex;
+  gap: 0.6rem;
+}
+
+.q-marks > span {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.1rem;
+  color: var(--ink-2);
+  font-size: 0.6875rem;
+  line-height: 1.2;
+}
+
+.q-marks svg {
+  width: 16px;
+  height: 16px;
+  margin-top: 0.15rem;
+}
+
 .method p {
   margin: 0 0 0.9rem;
 }
@@ -904,7 +964,8 @@ code {
   margin-bottom: 0;
 }
 
-@media (max-width: 760px) {
+/* Seven columns need about 1000px; below that each validator is a small card. */
+@media (max-width: 1040px) {
   .op-table thead {
     position: absolute;
     width: 1px;
@@ -970,6 +1031,23 @@ code {
 
   .op-table .status {
     white-space: normal;
+  }
+}
+
+@media (max-width: 760px) {
+  .quarter {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .quarter li {
+    display: grid;
+    grid-template-columns: 6rem 5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 0.5rem;
+  }
+
+  .q-rate {
+    font-size: var(--step-0);
   }
 
   .kpis {

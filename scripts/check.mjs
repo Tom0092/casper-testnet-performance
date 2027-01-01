@@ -7,40 +7,45 @@
 // Exit code 1: at risk, out of reach, out of the set, or not signing now.
 // Exit code 2: the data could not be read.
 
-import { join } from 'node:path';
 import { parseArgs } from 'node:util';
-import { readJson } from '../collector/store.mjs';
 import { fmtHours, fmtRate } from '../site/format.js';
-import { NOW, STATUS, monthParts, monthStats, nowStatus } from '../site/logic.js';
+import { NOW, QUARTER, STATUS, nowStatus, quarterMonths, quarterOf } from '../site/logic.js';
+import { isKey, openSource } from './source.mjs';
 
 const { values: opt, positionals } = parseArgs({
   allowPositionals: true,
   options: {
     month: { type: 'string' },
     data: { type: 'string' },
-    url: { type: 'string', default: 'https://tom0092.github.io/casper-testnet-performance/data' },
+    url: { type: 'string' },
   },
 });
 
-async function get(path) {
-  if (opt.data) return readJson(join(opt.data, path));
-  const res = await fetch(`${opt.url.replace(/\/+$/, '')}/${path}`);
-  if (res.status === 404) return null;
-  if (!res.ok) throw new Error(`${path}: HTTP ${res.status}`);
-  return res.json();
+// "Q1 2027: Jan 99.95 % (Reached 98 %), Feb 100 % (On track), Mar – (To come)"
+async function quarterLine(source, key, month, stats) {
+  const quarter = quarterOf(month);
+  const byMonth = new Map([[month, stats]]);
+  for (const m of quarter.months) {
+    if (m === month || !source.months.includes(m)) continue;
+    // Extra information: a month that can't be read must not change the verdict.
+    await source.stats(m).then((s) => byMonth.set(m, s), () => {});
+  }
+  const parts = quarterMonths(key, quarter, byMonth, source.months).map((e) => {
+    const name = new Date(`${e.month}-01T00:00:00Z`).toLocaleString('en', { month: 'short', timeZone: 'UTC' });
+    return `${name} ${fmtRate(e.rate)} (${QUARTER[e.state].label})`;
+  });
+  return `${quarter.label}: ${parts.join(', ')}`;
 }
 
 async function main() {
   const key = (positionals[0] ?? '').toLowerCase();
-  if (!/^0[12][0-9a-f]{64,66}$/.test(key)) {
+  if (!isKey(key)) {
     console.error('usage: npm run check -- <validator public key> [--month YYYY-MM] [--data DIR | --url URL]');
     return 2;
   }
-  const [index, live] = await Promise.all([get('index.json'), get('live.json')]);
-  if (!index) throw new Error('no index.json');
-  const month = opt.month ?? live?.open?.[0]?.month ?? index.months[index.months.length - 1]?.month;
-  const doc = await get(`months/${month}.json`);
-  const stats = monthStats(monthParts(doc, live, month), { month });
+  const source = await openSource(opt);
+  const month = opt.month ?? source.month;
+  const stats = await source.stats(month);
   const row = stats.rows.find((r) => r.key === key);
 
   console.log(`Casper testnet, ${month}, data up to ${stats.dataEnd ? new Date(stats.dataEnd).toISOString() : '–'}`);
@@ -49,7 +54,7 @@ async function main() {
     return 1;
   }
   const status = STATUS[row.status];
-  const recent = live?.recent?.validators?.[key];
+  const recent = source.live?.recent?.validators?.[key];
   const ns = nowStatus(recent);
   console.log(`Signed:             ${fmtRate(row.rate)} (${row.signed} of ${row.blocksIn + row.blocksOut} blocks)`);
   console.log(`Without signatures: ${row.totalMissedMs > 0 ? fmtHours(row.totalMissedMs) : 'none'}`);
@@ -58,6 +63,7 @@ async function main() {
   );
   if (stats.running) console.log(`Newest blocks:      ${recent ? `${recent.signed}/${recent.blocks}` : '–'} (${NOW[ns].label})`);
   console.log(`Status:             ${status.label}`);
+  console.log(`Quarter:            ${await quarterLine(source, key, month, stats)}`);
   const bad = status.level !== 'good' || (stats.running && ns !== 'signing');
   return bad ? 1 : 0;
 }

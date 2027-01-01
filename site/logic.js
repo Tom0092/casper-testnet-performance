@@ -170,6 +170,60 @@ export function classify(r, running) {
   return 'ok';
 }
 
+// ---- the quarter: the program pays per month and settles every three months
+
+export function quarterOf(month) {
+  const [y, m] = month.split('-').map(Number);
+  const q = Math.ceil(m / 3);
+  return {
+    label: `Q${q} ${y}`,
+    months: [2, 1, 0].map((back) => `${y}-${String(q * 3 - back).padStart(2, '0')}`),
+  };
+}
+
+export const QUARTER = {
+  ...STATUS,
+  upcoming: { level: 'neutral', label: 'To come' },
+  uncounted: { level: 'neutral', label: 'Not counted' },
+  unloaded: { level: 'neutral', label: 'Not loaded' },
+  before: { level: 'neutral', label: 'Not in the set yet' },
+  gone: { level: 'critical', label: 'Out of the validator set' },
+};
+
+// One entry per month of the quarter for one validator. `statsByMonth` holds the
+// monthStats loaded so far, `available` the months that have data at all. A month the
+// validator spent entirely outside the set is only held against it after its first
+// month in the quarter, like eras within a month.
+export function quarterMonths(key, quarter, statsByMonth, available) {
+  const newest = available[available.length - 1] ?? '';
+  let seen = false;
+  return quarter.months.map((month) => {
+    const stats = statsByMonth.get(month);
+    if (!available.includes(month)) return { month, state: month > newest ? 'upcoming' : 'uncounted', rate: null };
+    if (!stats) return { month, state: 'unloaded', rate: null };
+    const row = stats.rows.find((r) => r.key === key);
+    if (!row) return { month, state: seen ? 'gone' : 'before', rate: null, running: stats.running };
+    seen = true;
+    return { month, state: row.status, rate: row.rate, running: stats.running };
+  });
+}
+
+// "1 of 2 finished months at 98 % or more. March: on track." Empty when nothing counts yet.
+export function quarterSentence(entries, monthName) {
+  const judged = entries.filter((e) => e.running !== undefined && e.state !== 'before');
+  const done = judged.filter((e) => !e.running);
+  const bits = [];
+  if (done.length) {
+    const reached = done.filter((e) => e.state === 'reached').length;
+    bits.push(`${reached} of ${done.length} finished ${done.length === 1 ? 'month' : 'months'} at 98 % or more.`);
+  }
+  for (const e of judged.filter((x) => x.running)) {
+    const { label } = QUARTER[e.state];
+    bits.push(`${monthName(e.month)}: ${label[0].toLowerCase()}${label.slice(1)}.`);
+  }
+  return bits.join(' ');
+}
+
 // Signing right now, from the newest final blocks in live.json.
 export const NOW = {
   signing: { level: 'good', label: 'Signing' },

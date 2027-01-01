@@ -1,5 +1,18 @@
 import { HOUR, MIN, fmtAgo, fmtHours, fmtInt, fmtRate, shortKey } from './format.js';
-import { NOW, STATUS, TARGET, dailySeries, monthParts, monthStats, nowStatus, summarize } from './logic.js';
+import {
+  NOW,
+  QUARTER,
+  STATUS,
+  TARGET,
+  dailySeries,
+  monthParts,
+  monthStats,
+  nowStatus,
+  quarterMonths,
+  quarterOf,
+  quarterSentence,
+  summarize,
+} from './logic.js';
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const $ = (id) => document.getElementById(id);
@@ -18,6 +31,7 @@ const state = {
   month: /^\d{4}-\d{2}$/.test(params.get('month') ?? '') ? params.get('month') : null,
   monthDoc: null,
   stats: null,
+  quarter: null, // quarterOf() plus the monthStats loaded for it
   filter: 'all',
   query: params.get('q') ?? '',
   key: (params.get('key') ?? '').toLowerCase() || null,
@@ -32,6 +46,10 @@ const fmtUtc = (t) =>
 const fmtMonth = (m) => {
   const [y, mo] = m.split('-').map(Number);
   return new Date(Date.UTC(y, mo - 1, 1)).toLocaleString([], { ...UTC, month: 'long', year: 'numeric' });
+};
+const fmtMonthPart = (m, width) => {
+  const [y, mo] = m.split('-').map(Number);
+  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleString([], { ...UTC, month: width });
 };
 const fmtDayLabel = (t) => new Date(t).toLocaleString([], { ...UTC, day: 'numeric', month: 'short' });
 
@@ -79,12 +97,36 @@ async function load() {
     // Here and not in render(): 24,000 validator-era steps, and only new data changes them.
     state.stats = monthStats(monthParts(state.monthDoc, live, state.month), { month: state.month });
     state.summary = summarize(state.stats, live?.recent?.validators);
+    const quarter = quarterOf(state.month);
+    if (state.quarter?.label !== quarter.label) state.quarter = { ...quarter, stats: new Map() };
+    state.quarter.stats.set(state.month, state.stats);
     resolveKey();
   } catch (err) {
     state.error = err.message;
   }
   render();
+  if (!state.error) loadQuarter();
 }
+
+// The quarter's other months, after the first render: the page is useful without
+// them, and each is a file of its own.
+async function loadQuarter() {
+  const { quarter, live } = state;
+  const others = quarter.months.filter((m) => m !== state.month && state.months.includes(m));
+  if (!others.length) return;
+  await Promise.all(
+    others.map(async (month) => {
+      try {
+        quarter.stats.set(month, monthStats(monthParts(await getJson(`months/${month}.json`), live, month), { month }));
+      } catch {
+        // Shown as "Not loaded"; the next refresh tries again.
+      }
+    }),
+  );
+  if (state.quarter === quarter) renderSelection();
+}
+
+const quarterFor = (key) => quarterMonths(key, state.quarter, state.quarter.stats, state.months);
 
 // ---------------------------------------------------------------- render
 
@@ -251,6 +293,7 @@ function renderTable() {
   $('filter').querySelector('[data-filter="silent"]').hidden = !s.running;
   $('left-head').textContent = s.running ? 'Budget left' : 'Budget left at month end';
   $('now-head').hidden = !s.running;
+  $('quarter-head').textContent = state.quarter.label;
   const recent = state.live?.recent;
   $('now-head').title = recent?.from ? `Blocks ${recent.from} to ${recent.to}` : '';
 
@@ -302,6 +345,10 @@ function renderTable() {
     const st = tr.insertCell();
     st.dataset.label = 'Status';
     st.append(statusEl(STATUS[r.status].level, STATUS[r.status].label));
+
+    const qc = tr.insertCell();
+    qc.dataset.label = state.quarter.label;
+    qc.append(quarterMarks(quarterFor(r.key)));
   }
 
   const empty = $('empty');
@@ -310,6 +357,28 @@ function renderTable() {
   const banner = $('banner');
   banner.hidden = !state.key || s.rows.some((r) => r.key === state.key);
   banner.textContent = `The key ${shortKey(state.key ?? '')} was not in the validator set in ${fmtMonth(state.month)}.`;
+}
+
+// Three small marks, one per month, read out as one sentence.
+function quarterMarks(entries) {
+  const words = entries.map((e) => {
+    const rate = e.rate === null ? '' : ` ${fmtRate(e.rate)},`;
+    return `${fmtMonthPart(e.month, 'long')}:${rate} ${QUARTER[e.state].label}`;
+  });
+  const host = document.createElement('span');
+  host.className = 'q-marks';
+  host.setAttribute('role', 'img');
+  host.setAttribute('aria-label', words.join('. '));
+  host.title = words.join('\n');
+  for (const e of entries) {
+    const mark = document.createElement('span');
+    mark.innerHTML = ICONS[QUARTER[e.state].level]; // constant markup only
+    const initial = document.createElement('span');
+    initial.textContent = fmtMonthPart(e.month, 'narrow');
+    mark.append(initial);
+    host.append(mark);
+  }
+  return host;
 }
 
 // ---------------------------------------------------------------- detail
@@ -363,6 +432,7 @@ function renderDetail() {
     dl.append(div);
   }
 
+  renderQuarter(r.key);
   renderDaily(r, s);
   fillTable(
     'worst-table',
@@ -376,6 +446,25 @@ function renderDetail() {
     ]),
     'No missed blocks this month.',
   );
+}
+
+function renderQuarter(key) {
+  const entries = quarterFor(key);
+  $('quarter-title').textContent = state.quarter.label;
+  const list = $('quarter-months');
+  list.textContent = '';
+  for (const e of entries) {
+    const li = document.createElement('li');
+    const month = document.createElement('span');
+    month.className = 'q-month';
+    month.textContent = fmtMonthPart(e.month, 'long');
+    const rate = document.createElement('span');
+    rate.className = 'q-rate';
+    rate.textContent = fmtRate(e.rate);
+    li.append(month, rate, statusEl(QUARTER[e.state].level, QUARTER[e.state].label));
+    list.append(li);
+  }
+  $('quarter-note').textContent = quarterSentence(entries, (m) => fmtMonthPart(m, 'long'));
 }
 
 // ---------------------------------------------------------------- chart

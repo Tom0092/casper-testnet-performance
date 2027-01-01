@@ -8,6 +8,9 @@ import {
   monthParts,
   monthStats,
   nowStatus,
+  quarterMonths,
+  quarterOf,
+  quarterSentence,
   summarize,
   TARGET,
 } from '../site/logic.js';
@@ -145,4 +148,58 @@ test('summary counts on track, at risk and lost', () => {
   const s = monthStats(parts, { month: '2026-12', now: DEC + 4 * H });
   const c = summarize(s, { a: { blocks: 100, signed: 100 }, c: { blocks: 100, signed: 0 } });
   assert.deepEqual(c, { all: 3, ok: 2, risk: 0, lost: 1, silentNow: 1 });
+});
+
+// ---- quarter
+
+const stats = (running, rows) => ({ running, rows: Object.entries(rows).map(([key, [status, rate]]) => ({ key, status, rate })) });
+const states = (entries) => entries.map((e) => e.state);
+const name = (m) => ({ '01': 'January', '02': 'February', '03': 'March' })[m.slice(5)];
+
+test('a quarter is three calendar months', () => {
+  assert.deepEqual(quarterOf('2026-12'), { label: 'Q4 2026', months: ['2026-10', '2026-11', '2026-12'] });
+  assert.deepEqual(quarterOf('2027-01'), { label: 'Q1 2027', months: ['2027-01', '2027-02', '2027-03'] });
+  assert.deepEqual(quarterOf('2027-05').months, ['2027-04', '2027-05', '2027-06']);
+});
+
+test('quarter: finished, running and coming months', () => {
+  const byMonth = new Map([
+    ['2027-01', stats(false, { a: ['reached', 0.999], b: ['missed', 0.95] })],
+    ['2027-02', stats(true, { a: ['ok', 1], b: ['lost', 0.9] })],
+  ]);
+  const q = quarterOf('2027-02');
+  const a = quarterMonths('a', q, byMonth, ['2027-01', '2027-02']);
+  assert.deepEqual(states(a), ['reached', 'ok', 'upcoming']);
+  assert.equal(quarterSentence(a, name), '1 of 1 finished month at 98 % or more. February: on track.');
+  const b = quarterMonths('b', q, byMonth, ['2027-01', '2027-02']);
+  assert.equal(quarterSentence(b, name), '0 of 1 finished month at 98 % or more. February: can’t reach 98 % this month.');
+});
+
+test('quarter: months before the page began are not counted, not failed', () => {
+  const byMonth = new Map([['2026-12', stats(false, { a: ['reached', 0.9989] })]]);
+  const a = quarterMonths('a', quarterOf('2026-12'), byMonth, ['2026-12', '2027-01']);
+  assert.deepEqual(states(a), ['uncounted', 'uncounted', 'reached']);
+  assert.equal(quarterSentence(a, name), '1 of 1 finished month at 98 % or more.');
+});
+
+test('quarter: out of the set counts after the first month in it, not before', () => {
+  const byMonth = new Map([
+    ['2027-01', stats(false, { early: ['reached', 1] })],
+    ['2027-02', stats(false, { late: ['reached', 1] })],
+    ['2027-03', stats(true, { late: ['ok', 1] })],
+  ]);
+  const months = ['2027-01', '2027-02', '2027-03'];
+  const early = quarterMonths('early', quarterOf('2027-03'), byMonth, months);
+  assert.deepEqual(states(early), ['reached', 'gone', 'gone']);
+  assert.equal(quarterSentence(early, name), '1 of 2 finished months at 98 % or more. March: out of the validator set.');
+  const late = quarterMonths('late', quarterOf('2027-03'), byMonth, months);
+  assert.deepEqual(states(late), ['before', 'reached', 'ok']);
+  assert.equal(quarterSentence(late, name), '1 of 1 finished month at 98 % or more. March: on track.');
+});
+
+test('quarter: a month that could not be loaded is neither reached nor failed', () => {
+  const byMonth = new Map([['2027-02', stats(true, { a: ['ok', 1] })]]);
+  const a = quarterMonths('a', quarterOf('2027-02'), byMonth, ['2027-01', '2027-02']);
+  assert.deepEqual(states(a), ['unloaded', 'ok', 'upcoming']);
+  assert.equal(quarterSentence(a, name), 'February: on track.');
 });

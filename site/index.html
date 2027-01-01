@@ -55,6 +55,9 @@
       <div class="card">
       <p class="detail-key"><code id="detail-key"></code> <button class="copy" id="detail-copy" type="button">Copy key</button> <a id="detail-link" rel="noopener">cspr.live</a></p>
       <dl class="facts" id="detail-facts"></dl>
+      <h3 id="quarter-title">Quarter</h3>
+      <ul class="quarter" id="quarter-months" aria-labelledby="quarter-title"></ul>
+      <p class="quarter-note" id="quarter-note"></p>
       <figure class="chart">
         <figcaption>
           <span class="chart-title">Time without signatures, per day</span>
@@ -100,6 +103,7 @@
               <th scope="col" class="num" id="left-head">Budget left</th>
               <th scope="col" id="now-head">Newest blocks</th>
               <th scope="col">Status</th>
+              <th scope="col" id="quarter-head">Quarter</th>
             </tr>
           </thead>
           <tbody id="rows"></tbody>
@@ -115,6 +119,7 @@
         <p>Every Casper 2.x block lists, for each of the 6 blocks before it, which validators' finality signatures it includes (<code>rewarded_signatures</code>, one bit per validator of that block's era). Each signature is rewarded once. Together, the 6 blocks after a block say exactly who signed it.</p>
         <p><strong>This month</strong> is the share of blocks a validator signed, from its first era in the validator set this month (UTC). Eras after that in which it is not in the set count as missed: a validator that was made inactive or lost its bid is not validating. A late signature still counts; the time in the chart is missed blocks times the average block time.</p>
         <p><strong>Budget left</strong> is 2 % of all blocks of the month, with the rest of the month estimated at the current block time, minus the blocks missed so far, shown as time. It only shrinks: once it is below zero, 98 % is out of reach for this month.</p>
+        <p><strong>Quarter</strong> puts the three calendar months side by side. Under the <a href="https://forum.casper.network/t/cvv010-incentivized-testnet-proposal-casper-network-testnet-rewards-program-july-01-dec-31-2026/1575">program rules for July to December 2026</a>, rewards are paid per month and settled each quarter, and a validator that falls below 98 % is out for the rest of that quarter. The page doesn't know who is in the program, so it only shows which months reached 98 %.</p>
         <p><strong>Newest blocks</strong> shows the signatures in the newest 100 blocks that are final for this count (6 blocks behind the tip).</p>
         <p><strong>What this is not:</strong> the program's own figure. The Casper Testnet Rewards Program measures “on-chain performance” and publishes its list each quarter; this page counts one clear thing, signatures, so you can see trouble early and check that list. If the chain itself stops, no blocks are made and nobody misses any.</p>
       </div>
