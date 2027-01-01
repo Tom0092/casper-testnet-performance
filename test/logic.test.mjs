@@ -147,7 +147,21 @@ test('summary counts on track, at risk and lost', () => {
   const parts = [era(0, ['a', 'b', 'c'], [900, 0, 900]), era(1, ['a', 'c'], [900, 900])];
   const s = monthStats(parts, { month: '2026-12', now: DEC + 4 * H });
   const c = summarize(s, { a: { blocks: 100, signed: 100 }, c: { blocks: 100, signed: 0 } });
-  assert.deepEqual(c, { all: 3, ok: 2, risk: 0, lost: 1, silentNow: 1 });
+  // b missed 2 h and has been out of the set for 2 h: bad, but 98 % is still possible.
+  assert.deepEqual(c, { all: 3, ok: 2, risk: 1, lost: 0, out: 1, silentNow: 1 });
+});
+
+test('a validator out of the set is only lost once its budget is gone', () => {
+  const days = (n) => [era(0, ['a', 'b'], [900, 900]), ...Array.from({ length: n * 12 - 1 }, (_, i) => era(i + 1, ['a'], [900]))];
+  const at = (n) => summarize(monthStats(days(n), { month: '2026-12', now: DEC + n * 24 * H }));
+  assert.deepEqual(at(0.5), { all: 2, ok: 1, risk: 1, lost: 0, out: 1, silentNow: 0 }); // 10 h missed of 14.9
+  assert.deepEqual(at(1), { all: 2, ok: 1, risk: 0, lost: 1, out: 1, silentNow: 0 }); // 22 h
+});
+
+test('a finished month below 98 % is lost, whoever was out at its end', () => {
+  const parts = [era(0, ['a', 'b'], [900, 900]), era(1, ['a'], [900])];
+  const c = summarize(monthStats(parts, { month: '2026-12', now: Date.UTC(2027, 0, 2) }));
+  assert.deepEqual(c, { all: 2, ok: 1, risk: 0, lost: 1, out: 0, silentNow: 0 });
 });
 
 // ---- quarter

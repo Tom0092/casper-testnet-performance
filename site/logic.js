@@ -251,14 +251,16 @@ export function dailySeries(row, stats) {
   return out;
 }
 
+// `lost` counts only what can't be recovered. A validator that is out of the set can
+// come back in time, so while it has budget left it is at risk; `out` counts it as well.
 export function summarize(stats, recentByKey = {}) {
-  const counts = { all: 0, ok: 0, risk: 0, lost: 0, silentNow: 0 };
+  const counts = { all: 0, ok: 0, risk: 0, lost: 0, out: 0, silentNow: 0 };
   for (const r of stats.rows) {
     counts.all += 1;
-    const s = STATUS[r.status];
-    if (s.level === 'good') counts.ok += 1;
-    else if (s.level === 'warning') counts.risk += 1;
+    if (STATUS[r.status].level === 'good') counts.ok += 1;
+    else if (stats.running && r.leftMs >= 0) counts.risk += 1;
     else counts.lost += 1;
+    if (r.status === 'out') counts.out += 1;
     if (stats.running && nowStatus(recentByKey[r.key]) === 'silent') counts.silentNow += 1;
   }
   return counts;

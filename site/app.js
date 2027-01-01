@@ -1,4 +1,4 @@
-import { HOUR, MIN, fmtAgo, fmtHours, fmtInt, fmtRate, shortKey } from './format.js';
+import { HOUR, LOCALE, MIN, fmtAgo, fmtHours, fmtInt, fmtRate, shortKey } from './format.js';
 import {
   NOW,
   QUARTER,
@@ -42,16 +42,16 @@ const state = {
 
 const UTC = { timeZone: 'UTC' };
 const fmtUtc = (t) =>
-  `${new Date(t).toLocaleString([], { ...UTC, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
+  `${new Date(t).toLocaleString(LOCALE, { ...UTC, day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })} UTC`;
 const fmtMonth = (m) => {
   const [y, mo] = m.split('-').map(Number);
-  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleString([], { ...UTC, month: 'long', year: 'numeric' });
+  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleString(LOCALE, { ...UTC, month: 'long', year: 'numeric' });
 };
 const fmtMonthPart = (m, width) => {
   const [y, mo] = m.split('-').map(Number);
-  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleString([], { ...UTC, month: width });
+  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleString(LOCALE, { ...UTC, month: width });
 };
-const fmtDayLabel = (t) => new Date(t).toLocaleString([], { ...UTC, day: 'numeric', month: 'short' });
+const fmtDayLabel = (t) => new Date(t).toLocaleString(LOCALE, { ...UTC, day: 'numeric', month: 'short' });
 
 // ---------------------------------------------------------------- status icons
 
@@ -81,18 +81,24 @@ async function getJson(path) {
   return res.json();
 }
 
+let loads = 0;
+
 async function load() {
+  loads += 1;
+  const mine = loads;
   try {
     const [index, live] = await Promise.all([getJson('index.json'), getJson('live.json')]);
     if (!index) throw new Error('no data yet');
-    state.index = index;
-    state.live = live;
     const months = index.months.map((m) => m.month);
     const current = live?.open?.[0]?.month;
     if (current && !months.includes(current)) months.push(current);
-    state.months = months.sort();
-    if (!state.month || !state.months.includes(state.month)) state.month = state.months[state.months.length - 1];
-    state.monthDoc = await getJson(`months/${state.month}.json`);
+    months.sort();
+    const month = months.includes(state.month) ? state.month : months[months.length - 1];
+    const monthDoc = await getJson(`months/${month}.json`);
+    // Another month was picked meanwhile: that load shows it. Nothing is stored before
+    // this line, or one month's blocks could end up under the other one's name.
+    if (mine !== loads) return;
+    Object.assign(state, { index, live, months, month, monthDoc });
     state.error = null;
     // Here and not in render(): 24,000 validator-era steps, and only new data changes them.
     state.stats = monthStats(monthParts(state.monthDoc, live, state.month), { month: state.month });
@@ -102,7 +108,13 @@ async function load() {
     state.quarter.stats.set(state.month, state.stats);
     resolveKey();
   } catch (err) {
+    if (mine !== loads) return;
     state.error = err.message;
+    // The numbers on the page are still those of the month before the click.
+    if (state.stats && state.month !== state.stats.month) {
+      state.month = state.stats.month;
+      updateUrl();
+    }
   }
   render();
   if (!state.error) loadQuarter();
@@ -201,6 +213,7 @@ function renderHero(now) {
   if (s.running) {
     if (c.lost) bits.push(`${c.lost} can no longer reach 98\u00a0% this month.`);
     if (c.risk) bits.push(`${c.risk} ${c.risk === 1 ? 'is' : 'are'} at risk.`);
+    if (c.out) bits.push(`Of these, ${c.out} ${c.out === 1 ? 'is' : 'are'} not in the validator set right now.`);
   } else if (c.lost) {
     bits.push(`${c.lost} stayed below 98\u00a0%.`);
   }
@@ -243,7 +256,7 @@ function renderKpis() {
   $('kpi-ok').textContent = fmtInt(c.ok);
   $('kpi-ok-sub').textContent = c.all ? `${Math.round((c.ok / c.all) * 100)}\u00a0% of validators` : '';
   $('kpi-risk').textContent = fmtInt(c.risk);
-  $('kpi-risk-sub').textContent = s.running ? 'below 98\u00a0% so far or under ¼ of the budget left' : '';
+  $('kpi-risk-sub').textContent = s.running ? 'below 98\u00a0% so far, under ¼ of the budget left, or out of the set' : '';
   $('kpi-lost-label').textContent = s.running ? 'Can’t reach 98\u00a0%' : 'Below 98\u00a0%';
   $('kpi-lost').textContent = fmtInt(c.lost);
   $('kpi-lost-sub').textContent = s.running && c.silentNow ? `${c.silentNow} not signing right now` : '';
@@ -356,7 +369,7 @@ function renderTable() {
   empty.textContent = s.rows.length ? 'No validator matches.' : 'No data for this month yet.';
   const banner = $('banner');
   banner.hidden = !state.key || s.rows.some((r) => r.key === state.key);
-  banner.textContent = `The key ${shortKey(state.key ?? '')} was not in the validator set in ${fmtMonth(state.month)}.`;
+  banner.textContent = `The key ${shortKey(state.key ?? '')} was not in the validator set in ${fmtMonth(s.month)}.`;
 }
 
 // Three small marks, one per month, read out as one sentence.

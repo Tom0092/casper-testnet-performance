@@ -3,7 +3,10 @@
 export const MIN = 60000;
 export const HOUR = 3600000;
 
-const nf = new Intl.NumberFormat();
+// The texts are English, so months and numbers are too, whatever the browser is set to.
+export const LOCALE = 'en-GB';
+
+const nf = new Intl.NumberFormat(LOCALE);
 export const fmtInt = (n) => (Number.isFinite(n) ? nf.format(Math.round(n)) : '–');
 
 export function fmtDur(ms) {
