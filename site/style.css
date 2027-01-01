@@ -1055,6 +1055,16 @@ code {
   }
 }
 
+@media (max-width: 400px) {
+  .quarter li {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .quarter .status {
+    grid-column: 1 / -1;
+  }
+}
+
 .join .card > p,
 .join .card > pre {
   max-width: 80ch;

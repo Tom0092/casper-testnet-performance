@@ -21,9 +21,11 @@ For the running month (UTC) and every month before it, per validator:
 | Budget left | 2 % of the month's blocks minus the blocks missed so far, as time. Below zero, 98 % is out of reach this month |
 | Newest blocks | Signatures in the newest 100 blocks that are final for this count |
 | Status | On track · Little budget left (under a quarter) · Below 98 % so far · Can't reach 98 % this month · Out of the validator set |
+| Quarter | One mark per calendar month of the quarter: reached, on track, missed, or still to come |
 
-Select a validator (or link to it with `?key=<public key>`) for its daily
-chart, the eras in which it missed blocks and how many blocks it proposed.
+Select a validator (or link to it with `?key=<public key>`) for its quarter with
+the rate of each month, its daily chart, the eras in which it missed blocks and
+how many blocks it proposed.
 A scheduled upgrade is shown at the top with its activation era.
 
 ## How it is counted
@@ -43,6 +45,12 @@ the next one and are matched against the old era's validator set.
   marked inactive, or that lost its bid, is not validating.
 - **Budget:** the rest of the month is estimated at the current block time. A
   missed block stays missed, so the budget only shrinks.
+- **Quarters are calendar quarters.** Under the
+  [program rules for July to December 2026](https://forum.casper.network/t/cvv010-incentivized-testnet-proposal-casper-network-testnet-rewards-program-july-01-dec-31-2026/1575),
+  rewards are paid per month and settled each quarter, and a validator that falls
+  below 98 % is out for the rest of it. This page doesn't know who is in the
+  program, so it only shows which months reached 98 %. Months before it began
+  (December 2026) are shown as not counted.
 - **If the chain stops, nobody misses anything:** no blocks are made, so there is
   nothing to sign.
 
@@ -85,6 +93,34 @@ npm run check -- <key> --month 2026-12    # a past month
 Node.js 20 or newer, no dependencies. The exit code makes it usable from cron or
 a monitoring check.
 
+## Get a message when it stops signing
+
+[`examples/validator-alert.yml`](examples/validator-alert.yml) is a GitHub workflow
+for a repository of your own. Every hour it looks at your validator in this page's
+data and sends a Telegram or [ntfy](https://ntfy.sh) message when something changed:
+
+- it stopped signing, misses signatures (fewer than 90 of the newest 100 blocks),
+  dropped out of the validator set, or signs again; a long outage is repeated every
+  six hours
+- half, three quarters or all of the month's 2 % is used
+- this page's data is more than six hours old, so nobody is watching
+
+Setup takes three steps, written at the top of the file: copy it, set your public
+key and the Telegram or ntfy secrets, run it once. The first run sends a test message.
+
+Good to know:
+
+- **It is not fast.** Hourly runs on hourly data mean one to two hours until a
+  message, longer when GitHub skips a run. It runs outside your network, so it still
+  works when your line or your host is down, but it doesn't replace monitoring on the
+  node.
+- **Your secrets stay in your repository.** Only the last step gets them, and it is
+  plain `curl`. The code from here is pinned to one commit; update it when you like.
+- **Use a private repository** if you can: GitHub switches off scheduled workflows in
+  public repositories after 60 days without activity. Hourly runs of a minute cost
+  about $4.50 of the $12 of compute that GitHub Free includes each month (prices of
+  January 2027).
+
 ## Count it yourself
 
 The collector works against any node's JSON-RPC (the sidecar, port 7777):
@@ -104,8 +140,12 @@ collector/   chain.mjs (RPC and block format), tally.mjs (the count), store.mjs
              (data files), collect.mjs (the run)
 site/        the page: index.html, app.js, logic.js (month figures and budget,
              shared with the check), format.js, style.css, fonts/
-scripts/     check.mjs: one validator's verdict in the terminal
-test/        unit tests for the count, the month files and the budget
+scripts/     check.mjs: one validator's verdict in the terminal; alert.mjs and
+             alert-logic.mjs: what changed since the last run; source.mjs: reads
+             the data for both
+examples/    validator-alert.yml: the alert as a workflow for your own repository
+test/        unit tests for the count, the month files, the budget, the quarter and
+             the alerts
 ```
 
 `npm test` runs the tests.

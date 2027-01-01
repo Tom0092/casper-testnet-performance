@@ -1,0 +1,86 @@
+name: Casper validator alert
+
+# Sends you a Telegram or ntfy message when your casper-test validator stops signing,
+# signs again, or has used half, three quarters or all of the 2 % it may miss this month.
+#
+# Setup, in a repository of your own (a private one is best):
+#   1. Copy this file to .github/workflows/validator-alert.yml on the default branch.
+#   2. Settings > Secrets and variables > Actions:
+#      Variable  VALIDATOR_KEY        your validator's public key
+#      Secrets   TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
+#      or        NTFY_URL             https://ntfy.sh/<a long random topic>
+#   3. Actions > Casper validator alert > Run workflow. The first run sends a test message.
+#
+# It runs hourly on hourly data, so a message takes one to two hours, longer when GitHub
+# skips a run. Keep the monitoring on your node; this one still works when your network is
+# down.
+
+on:
+  schedule:
+    - cron: '47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: validator-alert
+  cancel-in-progress: false
+
+jobs:
+  alert:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Pinned to one commit: later changes to that repository don't run here until you
+      # have looked at them and changed the line yourself.
+      - uses: actions/checkout@v7
+        with:
+          repository: Tom0092/casper-testnet-performance
+          ref: c16acc327a1977524308d975c572bfe000e9e129
+          persist-credentials: false
+
+      # What the last run saw, so that only changes are sent.
+      - uses: actions/cache/restore@v6
+        with:
+          path: alert-state.json
+          key: validator-alert-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: validator-alert-
+
+      - name: Look at the validator
+        id: alert
+        env:
+          VALIDATOR_KEY: ${{ vars.VALIDATOR_KEY }}
+        run: npm run -s alert -- "$VALIDATOR_KEY" --state alert-state.json
+
+      # The only step that gets the secrets.
+      - name: Send the message
+        if: steps.alert.outputs.notify == 'true'
+        env:
+          TITLE: ${{ steps.alert.outputs.title }}
+          TEXT: ${{ steps.alert.outputs.text }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          NTFY_URL: ${{ secrets.NTFY_URL }}
+        run: |
+          if [ -z "$TELEGRAM_BOT_TOKEN$NTFY_URL" ]; then
+            echo "::error::Set TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID, or NTFY_URL, as secrets of this repository."
+            exit 1
+          fi
+          if [ -n "$TELEGRAM_BOT_TOKEN" ]; then
+            curl --silent --show-error --fail --retry 3 --max-time 20 --output /dev/null \
+              --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+              --data-urlencode "text=$TITLE"$'\n'"$TEXT" \
+              --data-urlencode 'link_preview_options={"is_disabled":true}' \
+              "https://api.telegram.org/bot$TELEGRAM_BOT_TOKEN/sendMessage"
+          fi
+          if [ -n "$NTFY_URL" ]; then
+            curl --silent --show-error --fail --retry 3 --max-time 20 --output /dev/null \
+              --header "Title: $TITLE" --data-raw "$TEXT" "$NTFY_URL"
+          fi
+
+      # After sending: if that failed, the next run tries again.
+      - uses: actions/cache/save@v6
+        with:
+          path: alert-state.json
+          key: validator-alert-${{ github.run_id }}-${{ github.run_attempt }}
