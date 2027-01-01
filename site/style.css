@@ -233,17 +233,6 @@ a:hover {
   text-decoration: none;
 }
 
-@media (max-width: 480px) {
-  .brand {
-    font-size: 0.9375rem;
-    white-space: nowrap;
-  }
-
-  .updated {
-    font-size: 0.75rem;
-  }
-}
-
 .updated {
   margin: 0 0 0 auto;
   color: var(--band-ink-2);
@@ -266,6 +255,29 @@ a:hover {
 .theme:hover {
   color: var(--band-ink);
   border-color: var(--band-ink-2);
+}
+
+/* Name, data age and button don't fit side by side on a phone: the age gets its own line */
+@media (max-width: 560px) {
+  .top {
+    flex-wrap: wrap;
+    row-gap: 0.25rem;
+  }
+
+  .brand {
+    font-size: 0.9375rem;
+  }
+
+  .theme {
+    margin-left: auto;
+  }
+
+  .updated {
+    order: 1;
+    flex-basis: 100%;
+    margin-left: 0;
+    text-align: left;
+  }
 }
 
 /* Hero */
