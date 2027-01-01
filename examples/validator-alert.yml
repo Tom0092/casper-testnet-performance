@@ -9,7 +9,10 @@ name: Casper validator alert
 #      Variable  VALIDATOR_KEY        your validator's public key
 #      Secrets   TELEGRAM_BOT_TOKEN and TELEGRAM_CHAT_ID
 #      or        NTFY_URL             https://ntfy.sh/<a long random topic>
-#   3. Actions > Casper validator alert > Run workflow. The first run sends a test message.
+#      ntfy topics are case-sensitive: the name here and the one you subscribe to in the
+#      app must match letter by letter. ntfy accepts any name, so a typo gives no error.
+#   3. Actions > Casper validator alert > Run workflow. A run started by hand always sends
+#      a message with the current state. Repeat it after you change a setting.
 #
 # It is slow: GitHub skips most scheduled runs. In the repository this file comes from, an
 # hourly schedule ran about every 6 hours, with gaps of up to 11. An outage that is over by
@@ -39,7 +42,7 @@ jobs:
       - uses: actions/checkout@v7
         with:
           repository: Tom0092/casper-testnet-performance
-          ref: 35921d8835a23d8a2d7ce11e07df05241d9a3942
+          ref: 461c285707b54d24ca7cb1f0a8cfa2751b3f2f6b
           persist-credentials: false
 
       # What the last run saw, so that only changes are sent.
@@ -53,7 +56,9 @@ jobs:
         id: alert
         env:
           VALIDATOR_KEY: ${{ vars.VALIDATOR_KEY }}
-        run: npm run -s alert -- "$VALIDATOR_KEY" --state alert-state.json
+          # Started by hand: send a message even when nothing changed.
+          TEST: ${{ github.event_name == 'workflow_dispatch' && '--test' || '' }}
+        run: npm run -s alert -- "$VALIDATOR_KEY" --state alert-state.json $TEST
 
       # The only step that gets the secrets.
       - name: Send the message

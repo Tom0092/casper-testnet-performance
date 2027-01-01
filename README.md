@@ -108,7 +108,7 @@ The alert looks at your validator in this page's data and sends a Telegram or
 - the data is more than six hours old or can't be read, so nobody is watching
 
 It only reads this public page. It needs no access to your node and no private key.
-The first run sends a test message. There are two ways to run it:
+There are two ways to run it:
 
 | | Computer of your own | GitHub workflow |
 |---|---|---|
@@ -135,11 +135,13 @@ TELEGRAM_BOT_TOKEN=<token>
 TELEGRAM_CHAT_ID=<chat id>
 ```
 
-Run it once by hand, which sends the test message, then every hour with `crontab -e`:
+Send yourself a test message, and do so again whenever you change a setting:
 
 ```sh
-~/casper-testnet-performance/scripts/alert-cron.sh
+~/casper-testnet-performance/scripts/alert-cron.sh --test
 ```
+
+Then let it run every hour with `crontab -e`:
 
 ```
 40 * * * * $HOME/casper-testnet-performance/scripts/alert-cron.sh
@@ -152,7 +154,8 @@ script notices that the node hangs, the workflow that the whole host is gone.
 
 [`examples/validator-alert.yml`](examples/validator-alert.yml) goes into a repository of
 your own. Setup takes three steps, written at the top of the file: copy it, set your
-public key and the Telegram or ntfy secrets, run it once.
+public key and the Telegram or ntfy secrets, run it once. A run started by hand always
+sends a message with the current state, so repeat it whenever you change a setting.
 
 - **It is slow.** The file asks for a run every hour, but GitHub skips most of them: in
   this repository the same schedule ran 60 times in 15 days, about every 6 hours, with
@@ -164,7 +167,13 @@ public key and the Telegram or ntfy secrets, run it once.
   they would cost about $4.50 of the $12 of compute that GitHub Free includes each month
   (prices of January 2027).
 
-Neither replaces monitoring on the node: the data itself is up to an hour old.
+Neither way replaces monitoring on the node: the data itself is up to an hour old.
+
+### If no message arrives
+
+**ntfy topic names are case-sensitive.** The name in `NTFY_URL` and the one you subscribe
+to in the app must match letter by letter. ntfy accepts a message for any name, so a typo
+gives no error: the run looks fine and the message goes to a topic nobody reads.
 
 ## Count it yourself
 
