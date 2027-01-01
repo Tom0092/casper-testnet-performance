@@ -1,15 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { REMIND_MS, STALE_MS, decide, observe } from '../scripts/alert-logic.mjs';
+import { GAP_MS, REMIND_MS, STALE_MS, decide, observe, unreadable } from '../scripts/alert-logic.mjs';
 
 const H = 3_600_000;
 const KEY = `01${'ab'.repeat(32)}`;
 const T0 = Date.UTC(2027, 0, 10);
 const ALLOWED = 14.88 * H;
 
+const BLOCK = 8000;
+const month1 = (ms, used = 0) => ({
+  rows: [{ key: KEY, rate: 0.99, leftMs: (1 - used) * ALLOWED, allowedMs: ALLOWED, blocksIn: 300_000, blocksOut: 0, signed: 300_000 - Math.round(ms / BLOCK), totalMissedMs: ms }],
+});
+
 // One run: how many of the newest 100 blocks are signed (null: not in the set), how much
-// of the month's 2 % is used, how old the data is.
-function seen(now, { signed = 100, used = 0, age = 0.5 * H, month = '2027-01', inSet = true } = {}) {
+// of the month's 2 % is used, how old the data is, how long it was silent this month.
+function seen(now, { signed = 100, used = 0, age = 0.5 * H, month = '2027-01', inSet = true, missed = 0, before = null } = {}) {
   return observe(
     {
       key: KEY,
@@ -18,7 +23,8 @@ function seen(now, { signed = 100, used = 0, age = 0.5 * H, month = '2027-01', i
         updated: new Date(now - age).toISOString(),
         recent: { validators: signed === null ? {} : { [KEY]: { blocks: 100, signed, lastSigned: 10_346_115 } } },
       },
-      stats: { rows: inSet ? [{ key: KEY, rate: 0.99, leftMs: (1 - used) * ALLOWED, allowedMs: ALLOWED, totalMissedMs: used * ALLOWED }] : [] },
+      stats: inSet ? month1(missed, used) : { rows: [] },
+      before,
     },
     now,
   );
@@ -117,4 +123,52 @@ test('another key starts over', () => {
   const first = decide(null, seen(T0), T0);
   const other = decide({ ...first.state, key: 'x' }, seen(T0 + H), T0 + H);
   assert.equal(other.message.title, 'Casper testnet: alerts are on, signing');
+});
+
+test('an outage that begins and ends between two runs is reported', () => {
+  const steps = [{}, { missed: 5 * H }, { missed: 5 * H }, { missed: 5 * H + GAP_MS - BLOCK }, { missed: 5 * H + 2 * GAP_MS }];
+  assert.deepEqual(play(steps, 6 * H), ['alerts are on, signing', 'signing again after a gap', null, null, 'signing again after a gap']);
+  const first = decide(null, seen(T0), T0);
+  const { message } = decide(first.state, seen(T0 + 6 * H, { missed: 5 * H }), T0 + 6 * H);
+  assert.match(message.text, /Signing: 100 of the newest 100 blocks\.\nSince the last check, on data from 6 h 30 min ago, it missed about 5\.0 h of signatures\./);
+});
+
+test('the time missed is part of the messages about an outage, not a reason to repeat them', () => {
+  const steps = [{}, { signed: 0, missed: 1 * H }, { signed: 0, missed: 2 * H }, { missed: 2.5 * H }, { missed: 2.5 * H }];
+  assert.deepEqual(play(steps), ['alerts are on, signing', 'not signing', null, 'signing again', null]);
+  const first = decide(null, seen(T0), T0);
+  assert.match(decide(first.state, seen(T0 + H, { signed: 0, missed: H }), T0 + H).message.text, /it missed about 1\.0 h/);
+});
+
+test('what was missed before the alerts were on is not reported', () => {
+  const { message, state } = decide(null, seen(T0, { missed: 4 * H }), T0);
+  assert.doesNotMatch(message.text, /Since the last check/);
+  assert.equal(decide(state, seen(T0 + H, { missed: 4 * H }), T0 + H).message, null);
+});
+
+test('an outage over the end of a month counts on both sides', () => {
+  const first = decide(null, seen(T0, { missed: 1 * H }), T0);
+  const next = { month: '2027-02', missed: 2 * H, before: month1(4 * H) };
+  assert.match(decide(first.state, seen(T0 + 6 * H, next), T0 + 6 * H).message.text, /it missed about 5\.0 h/);
+  // Nothing missed on either side: the smaller count of the new month is not a change.
+  assert.equal(decide(first.state, seen(T0 + 6 * H, { month: '2027-02', before: month1(1 * H) }), T0 + 6 * H).message, null);
+});
+
+test('time missed while the data was old is reported once it is fresh', () => {
+  const steps = [{}, { age: STALE_MS }, { missed: 3 * H }];
+  assert.deepEqual(play(steps), ['alerts are on, signing', 'no fresh data', 'fresh data again, signing']);
+  const first = decide(null, seen(T0), T0);
+  const stale = decide(first.state, seen(T0 + H, { age: STALE_MS }), T0 + H);
+  assert.match(decide(stale.state, seen(T0 + 2 * H, { missed: 3 * H }), T0 + 2 * H).message.text, /it missed about 3\.0 h/);
+});
+
+test('a page that can no longer be read is reported once, without made-up numbers', () => {
+  const first = decide(null, seen(T0), T0);
+  const later = T0 + 7 * H;
+  const gone = decide(first.state, unreadable(first.state), later);
+  assert.equal(gone.message.title, 'Casper testnet: no fresh data');
+  assert.match(gone.message.text, /can't be read, the last data was from 7 h 30 min ago/);
+  assert.doesNotMatch(gone.message.text, /2027-01/);
+  assert.equal(decide(gone.state, unreadable(gone.state), later + H).message, null);
+  assert.equal(decide(gone.state, seen(later + 2 * H), later + 2 * H).message.title, 'Casper testnet: fresh data again, signing');
 });
